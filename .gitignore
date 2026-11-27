@@ -1,0 +1,52 @@
+.Rproj.user
+.Rproj
+.Rhistory
+.RData
+.Ruserdata
+.DS_Store
+*/.DS_Store
+.Rprofile
+
+# Large Data & Inputs
+*.vcf
+*.vcf.gz
+*.tbi
+*.bam
+*.bai
+
+# Validation Outputs
+*.csv
+*.RDS
+*.pdf
+*.png
+*.tar.gz
+*.Rcheck/
+*.BiocCheck/
+
+# Allow package test data
+!inst/testdata/
+!inst/extdata/
+!inst/testdata/**
+!inst/extdata/**
+
+# Internal Development
+renv/
+renv.lock
+
+# Editor
+.vscode/
+/doc/
+/docs/*
+!/docs/*.md
+/Meta/
+
+# Always ignore macOS metadata (must be after !inst negations so last-match wins)
+**/.DS_Store
+
+# Generator cache (Ensembl annotation, several MB)
+data-raw/cache/
+
+# compiled objects
+src/*.o
+src/*.so
+src/*.dll

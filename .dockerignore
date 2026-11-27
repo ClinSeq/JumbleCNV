@@ -1,0 +1,12 @@
+.git
+.gitignore
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj
+.vscode
+docs
+Dockerfile
+.dockerignore
+**/.DS_Store

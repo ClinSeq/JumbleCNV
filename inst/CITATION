@@ -1,0 +1,15 @@
+bibentry(
+  bibtype = "Article",
+  title = "Sensitive detection of copy number alterations in samples with low circulating tumor DNA fraction",
+  author = c(
+    person("Markus", "Mayrhofer"), person("Rebecka", "Bergstr\u00f6m"), person("Venkatesh", "Chellappa"),
+    person("Anastassija", "Kotsalaynen"), person("Sarath", "Murugan"), person("Alessio", "Crippa"),
+    person("Bram", "De Laere"), person("Karen", "Urtishak"), person("Karina Dalsgaard", "Sorensen"),
+    person("Kavita", "Garg"), person("Usha", "Singh"), person("Martin", "Eklund"), person("Henrik", "Gr\u00f6nberg"),
+    person("Johan", "Lindberg")
+  ),
+  journal = "medRxiv",
+  year = "2024",
+  doi = "10.1101/2024.05.04.24306860",
+  note = "Preprint"
+)

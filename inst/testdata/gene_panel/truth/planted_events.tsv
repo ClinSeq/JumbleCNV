@@ -1,0 +1,6 @@
+sample	label	chromosome	start	end	tumour_copies	major_fraction	tumour_fraction	expected_log2	expected_major_baf
+test_sample_1	SDHB homozygous deletion	1	17343217	17382665	0	0.5	0.6	-1.322	0.5
+test_sample_1	MSH2-MSH6 single-copy loss with LOH	2	47500000	48200000	1	1	0.6	-0.515	0.714
+test_sample_1	MCL1 amplification	1	150527032	150572066	10	0.9	0.6	1.766	0.853
+test_sample_2	chromosome 2 gain	2	1	243199373	4	0.75	0.3	0.379	0.615
+test_sample_2	NRAS homozygous deletion	1	115245090	115261515	0	0.5	0.3	-0.515	0.5

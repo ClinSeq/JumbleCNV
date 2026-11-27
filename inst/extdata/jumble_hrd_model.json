@@ -1,0 +1,28 @@
+{
+  "container_version": "1",
+  "slot": "hrd",
+  "class": "logistic",
+  "features": ["z_var_gain", "z_var_loss", "z_var_focal_gain", "z_var_focal_loss", "type_Ovary", "type_Pancreas", "type_Prostate"],
+  "feature_set_version": "5",
+  "output": "score",
+  "provenance": {
+    "name": "JumbleHRD",
+    "training_data": "Hartwig Medical Foundation DAR-523 whole genomes, one sample per donor",
+    "cancer_types": ["Breast", "Ovary", "Pancreas", "Prostate"],
+    "fitted": "2026-11-02"
+  },
+  "payload": {
+    "coefficients": {
+      "(Intercept)": -34.7164018327,
+      "z_var_gain": 3.24549315074,
+      "z_var_loss": 3.99072066802,
+      "z_var_focal_gain": -1.58750239051,
+      "z_var_focal_loss": 0.307622393185,
+      "type_Ovary": 1.85726212927,
+      "type_Pancreas": 1.88503438382,
+      "type_Prostate": -0.809830471546
+    }
+  },
+  "digest": "b16b6020ba915d00dab7a121f600b10a",
+  "written_by": "JumbleCNV 0.99.0"
+}

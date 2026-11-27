@@ -1,0 +1,20 @@
+Bundled third-party resources and their terms
+==============================================
+
+JumbleCNV's own code and documentation are under the package licence stated in DESCRIPTION (Apache License 2.0). The
+resources below are bundled from third parties under their own terms, which continue to apply.
+
+inst/extdata/cytoband_hg19.rds, inst/extdata/cytoband_hg38.rds
+  Cytogenetic band coordinates from the UCSC Genome Browser cytoBand tables (hg19, hg38). The hg19 and hg38 database
+  directories state that all their files and tables are freely usable for any purpose
+  (https://hgdownload.soe.ucsc.edu/goldenPath/hg19/database/README.txt, .../hg38/database/README.txt; see also
+  https://genome.ucsc.edu/license/).
+
+inst/extdata/gene_annotation_hg19_chr1_chr2.rds
+  Protein-coding genes and exons on chromosomes 1 and 2 from Ensembl GRCh37 (https://grch37.ensembl.org), retrieved
+  through biomaRt by data-raw/make_vignette_annotation.R. Ensembl imposes no restrictions on access to or use of the
+  data it provides (https://www.ensembl.org/info/about/legal/disclaimer.html).
+
+inst/extdata/test_sample.bam, inst/testdata/
+  Fully synthetic fixtures generated from the hg19 reference sequence (BSgenome.Hsapiens.UCSC.hg19, UCSC/GRC
+  assembly) by data-raw/make_synthetic_fixtures.R; no sequencing sample contributed. See inst/testdata/README.md.

@@ -1,0 +1,9 @@
+sample	synthetic_sample_id	purity	ploidy	f_mode	alpha	quality_state	allelic_archetype	n_het_sites	n_homalt_sites	n_somatic
+engine_t1	SYN0077	0.0839285714285714	2	0.0839	0	typical	typical	1236	618	20
+engine_t2	SYN0052	0.15375	2	0.1538	0.02	typical	typical	1282	641	47
+engine_t3	SYN0019	0.298	2	0.298	0.05	typical	typical	1363	682	192
+engine_t4	SYN0059	0.4925	2	0.4925	0.1	typical	typical	1215	608	136
+engine_t5	SYN0174	0.8025	2	0.8025	0	typical	unstable	1221	610	27
+engine_t6	SYN0108	0.19625	3	0.2681	0.03	typical	unstable	1267	634	10
+engine_t7	SYN0131	0.5825	3	0.6767	0.08	typical	typical	1263	632	33
+engine_t8	SYN0088	0.4425	4	0.6135	0.15	typical	typical	1255	628	203

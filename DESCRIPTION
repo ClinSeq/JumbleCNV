@@ -1,0 +1,61 @@
+Package: JumbleCNV
+Type: Package
+Title: Copy Number Analysis of Short Read Sequencing Data
+Version: 0.99.0
+Authors@R: c(
+    person("Markus", "Mayrhofer", email = "markus.mayrhofer@ki.se", role = c("aut", "cre"),
+           comment = c(ORCID = "0000-0003-3403-0083")),
+    person("Johan", "Lindberg", role = "aut"),
+    person("Sarath", "Murugan", role = "aut")
+  )
+Description: JumbleCNV provides copy number analysis workflows for short-read
+    sequencing data from targeted gene panels and whole-genome sequencing. It
+    supports read-count generation, reference-panel construction, normalization,
+    segmentation, quality-control summaries, and copy-number feature tables.
+    The package is designed for reproducible analysis of sequencing-derived copy
+    number profiles using Bioconductor genomic infrastructure.
+URL: https://github.com/ClinSeq/JumbleCNV,
+    https://www.medrxiv.org/content/10.1101/2024.05.04.24306860v1
+BugReports: https://github.com/ClinSeq/JumbleCNV/issues
+License: Apache License (== 2.0)
+BiocType: Software
+Encoding: UTF-8
+VignetteBuilder: knitr
+biocViews: Software, CopyNumberVariation, Sequencing, Coverage, WholeGenome, TargetedResequencing, DNASeq, VariantDetection, Normalization, QualityControl
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
+Imports: 
+    Biostrings,
+    data.table,
+    GenomicRanges,
+    ggplot2,
+    patchwork,
+    Rsamtools,
+    stringr,
+    VariantAnnotation,
+    biomaRt,
+    GenomeInfoDb,
+    splines,
+    SummarizedExperiment,
+    S4Vectors,
+    IRanges,
+    httr,
+    stats,
+    utils
+Suggests:
+    bamsignals,
+    DNAcopy,
+    BSgenome,
+    BSgenome.Hsapiens.UCSC.hg19,
+    BSgenome.Hsapiens.UCSC.hg38,
+    BiocStyle,
+    jsonlite,
+    optparse,
+    randomForest,
+    RJSONIO,
+    testthat,
+    knitr,
+    rmarkdown,
+    readxl
+Depends:
+    R (>= 4.3.0)

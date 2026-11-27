@@ -1,0 +1,77 @@
+library(testthat)
+library(JumbleCNV)
+
+# Which reference components the joint fit uses (R/normalize.R, select_reference_components): the leading ones that
+# each carry at least 0.05% of the components' variance, at most 25. The fixture references are too small to
+# exercise the rule, so these tests do.
+
+basis_with <- function(n_pc, shares, n = 500L) {
+  set.seed(7)
+  X <- cbind(`(Intercept)` = rep(1, n), refmedian = rnorm(n))
+  pcs <- vapply(seq_len(n_pc), function(k) rnorm(n, sd = sqrt(shares[k])), numeric(n))
+  colnames(pcs) <- paste0("PC", seq_len(n_pc))
+  cbind(X, pcs)
+}
+pc_names <- function(X) grep("^PC[0-9]+$", colnames(X), value = TRUE)
+
+test_that("components below the variance floor are dropped", {
+  # ten components, the last three far below 0.05% of the variance
+  shares <- c(100, 50, 20, 10, 5, 2, 1, 1e-4, 1e-4, 1e-4)
+  X <- basis_with(10, shares)
+  kept <- pc_names(JumbleCNV:::select_reference_components(X))
+  expect_true(length(kept) >= 6 && length(kept) <= 7)
+  expect_identical(kept, paste0("PC", seq_along(kept)))      # a leading block, in order
+  expect_false("PC10" %in% kept)
+})
+
+test_that("no more than 25 components are kept, however flat the spectrum", {
+  X <- basis_with(60, rep(1, 60))                            # a flat spectrum: every share is equal
+  kept <- pc_names(JumbleCNV:::select_reference_components(X))
+  expect_identical(length(kept), 25L)
+  expect_identical(kept, paste0("PC", 1:25))
+})
+
+test_that("a small reference is left untouched", {
+  X <- basis_with(8, c(100, 50, 20, 10, 5, 4, 3, 2))
+  expect_identical(pc_names(JumbleCNV:::select_reference_components(X)), paste0("PC", 1:8))
+  # 25 components, all well above the floor: the ceiling does not bind either
+  X25 <- basis_with(25, seq(100, 1, length.out = 25))
+  expect_identical(length(pc_names(JumbleCNV:::select_reference_components(X25))), 25L)
+})
+
+test_that("the non-component columns are never dropped", {
+  X <- basis_with(40, rep(1, 40))
+  out <- JumbleCNV:::select_reference_components(X)
+  expect_true(all(c("(Intercept)", "refmedian") %in% colnames(out)))
+  expect_identical(colnames(out)[1:2], c("(Intercept)", "refmedian"))
+})
+
+test_that("a basis with no components, or one, is returned unchanged", {
+  X0 <- cbind(`(Intercept)` = rep(1, 10), refmedian = rnorm(10))
+  expect_identical(JumbleCNV:::select_reference_components(X0), X0)
+  X1 <- cbind(X0, PC1 = rnorm(10))
+  expect_identical(JumbleCNV:::select_reference_components(X1), X1)
+})
+
+test_that("both fit paths use the same selection", {
+  set.seed(11)
+  n <- 400L
+  X <- basis_with(60, rep(1, 60), n = n)
+  y <- 0.3 * X[, "refmedian"] + rnorm(n, sd = 0.05)
+  Xcap <- JumbleCNV:::select_reference_components(X)
+  # the L1+TV path: fitting the full basis equals fitting the selected one, because it selects internally
+  expect_equal(JumbleCNV:::fit_l1_tv(y, X), JumbleCNV:::fit_l1_tv(y, Xcap), tolerance = 1e-10)
+  # the robust path likewise
+  expect_equal(JumbleCNV:::fit_robust_joint(y, X), JumbleCNV:::fit_robust_joint(y, Xcap), tolerance = 1e-10)
+})
+
+test_that("dropping the noise tail is what makes the fit quick on a large reference", {
+  skip_on_cran()
+  set.seed(3)
+  n <- 4000L
+  X <- basis_with(130, c(seq(100, 5, length.out = 10), rep(0.02, 120)), n = n)
+  y <- 0.3 * X[, "refmedian"] + rnorm(n, sd = 0.1)
+  t_sel <- system.time(JumbleCNV:::fit_l1_tv(y, X))[["elapsed"]]
+  t_all <- system.time(JumbleCNV:::fit_l1_tv(y, X, min_share = 0, max_components = Inf))[["elapsed"]]
+  expect_lt(t_sel, t_all)
+})

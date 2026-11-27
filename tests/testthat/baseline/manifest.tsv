@@ -1,0 +1,8 @@
+item	value
+seed	20261007
+R	R version 4.3.2 (2023-10-31)
+JumbleCNV	0.6.0
+data.table	1.17.8
+GenomicRanges	1.54.1
+Rsamtools	2.18.0
+GenomicAlignments	1.38.2

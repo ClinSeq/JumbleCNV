@@ -1,0 +1,8 @@
+sample	role	tumour_fraction	gc_slope	seed
+ref_sample_1	reference	0	-0.6	20261008
+ref_sample_2	reference	0	0.4	20261009
+ref_sample_3	reference	0	0	20261010
+ref_sample_4	reference	0	0.9	20261011
+ref_sample_5	reference	0	-0.3	20261012
+test_sample_1	test	0.6	0.2	20261013
+test_sample_2	test	0.3	-0.5	20261014
