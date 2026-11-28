@@ -9,8 +9,7 @@ REF_COMPONENT_MAX <- 25L
 #'
 #' @param reference Reference object with allcounts and target_template
 #' @param exclude_long_fragments If TRUE, use count_medium (<=300bp) instead of
-#'   count (all fragments) as the main depth signal. Excludes long fragments
-#'   that may be affected by TLEN inflation in clipoverlap BAMs.
+#'   count (all fragments) as the main depth signal.
 #' @return data.table with reconstructed targets from all reference samples
 #' @noRd
 reconstruct_targets_from_reference <- function(reference, exclude_long_fragments = FALSE) {

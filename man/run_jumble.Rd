@@ -17,7 +17,7 @@ run_jumble(
   tumour_fraction = NULL,
   normal_sample = NULL,
   vcf_sample = NULL,
-  exclude_long_fragments = FALSE,
+  exclude_long_fragments = NULL,
   short_fragment_track = FALSE,
   annotation_mode = "auto",
   prefix = NULL,
@@ -50,7 +50,7 @@ data frame, or a fitted object evaluated through \code{predict()} (may need its 
 applied to the same features as JumbleHRD and written as \code{<sample>.custom_hrd.csv}, beside the bundled
 model's \code{<sample>.jumble_hrd.csv}.}
 
-\item{tumour_fraction}{Optional externally supplied tumour DNA fraction in \link{0, 1};
+\item{tumour_fraction}{Optional externally supplied tumour DNA fraction between 0 and 1;
 the value is recorded in the QC table (\code{tumour_fraction}, \code{tumour_fraction_source = "external"}) and the
 manifest, and the feature-sweep row nearest to it is flagged (\code{at_supplied_fraction}).}
 
@@ -62,10 +62,12 @@ only column; with \code{normal_sample} and two columns, the other one; otherwise
 base name (extension removed) exactly, else by substring, else the first column with a warning. The column used is recorded in the
 manifest (\code{snp_vcf_sample}).}
 
-\item{exclude_long_fragments}{If TRUE, use count_medium (fragments <=300bp)
-instead of count (fragments up to 1,000 bp) as the main depth signal. Set to TRUE when
-using clipoverlap BAMs where the midpoint calculation may be affected by
-TLEN inflation from overlap clipping. A research option, off by default.}
+\item{exclude_long_fragments}{If \code{TRUE}, the count of fragments of up to 300 bp (\code{count_medium}) is
+the depth signal for the query and the reference samples, in place of the count of fragments up to 1,000 bp.
+\code{NULL} (default) follows the reference, which carries the choice made in \code{\link{build_reference}};
+a reference without one uses the count of fragments up to 1,000 bp. For count files made from consensus-read
+BAM files, where pairs longer than 300 bp can lose the aligner's proper-pair flag in stretches of the genome
+and are then not counted. Stops when the query or a reference sample holds no \code{count_medium}.}
 
 \item{short_fragment_track}{If TRUE, also normalise the short-fragment count
 (fragments <= 150 bp) into \code{log2_short}. A research option, off by

@@ -10,7 +10,8 @@ library(JumbleCNV)
 probe_bins <- GenomicRanges::GRanges("1", IRanges::IRanges(c(1001, 1201, 5001, 100001), c(1200, 1400, 6000, 101000)))
 count_probe <- function(records, bins = probe_bins, ...) {
   bam <- write_probe_bam(records)
-  count_fragment_midpoints(bam, bins, tlen_windows = list(count = c(0, 1000), short = c(0, 150), medium = c(0, 300)), ...)
+  count_fragment_midpoints(bam, bins, tlen_windows = list(count = c(0, 1000), short = c(0, 150), medium = c(0, 300)),
+                           count_source = "fragment_midpoint", ...)
 }
 old_counter <- function(bam, bins, window = NULL) {
   if (is.null(window)) bamsignals::bamCount(bam, bins, paired.end = "midpoint", mapq = 20, filteredFlag = 2816, verbose = FALSE)
@@ -108,12 +109,13 @@ test_that("the counter equals bamsignals on the rule-table probes and on random 
   skip_if_not_installed("bamsignals")
   for (row in rule_table) {
     bam <- write_probe_bam(row[[2]])
-    expect_equal(count_fragment_midpoints(bam, probe_bins)$count, as.integer(old_counter(bam, probe_bins)), info = row[[1]])
+    expect_equal(count_fragment_midpoints(bam, probe_bins, count_source = "fragment_midpoint")$count,
+                 as.integer(old_counter(bam, probe_bins)), info = row[[1]])
   }
   for (seed in 1:3) {
     bam <- write_probe_bam(random_probe_records(1500, seed))
     bins <- random_probe_bins(seed + 100)
-    new <- count_fragment_midpoints(bam, bins)
+    new <- count_fragment_midpoints(bam, bins, count_source = "fragment_midpoint")
     expect_identical(new$count, as.integer(old_counter(bam, bins)), info = paste("seed", seed))
     expect_identical(new$count_short, as.integer(old_counter(bam, bins, c(0, 150))), info = paste("seed", seed))
     expect_identical(new$count_medium, as.integer(old_counter(bam, bins, c(0, 300))), info = paste("seed", seed))

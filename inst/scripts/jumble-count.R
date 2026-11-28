@@ -27,6 +27,11 @@ option_list <- list(
     make_option(c("-o", "--output"),
         type = "character", default = NULL,
         help = "Output directory [default: current directory]", metavar = "DIR"
+    ),
+    make_option("--count-source",
+        type = "character", default = "fragment_midpoint_inward",
+        help = "Kind of count: 'fragment_midpoint_inward' (pairs whose reads face each other) or 'fragment_midpoint' (pairs the aligner flagged as proper); must be the kind of the reference the counts are run against [default: %default]",
+        metavar = "KIND"
     )
 )
 
@@ -61,7 +66,8 @@ if (!is.null(opt$bam)) {
     counts <- generate_counts(
         bam_file = opt$bam,
         target_bed = opt$target,
-        wgs_bin_size = if (is.null(opt$target)) opt$`wgs-bin-size` else NULL
+        wgs_bin_size = if (is.null(opt$target)) opt$`wgs-bin-size` else NULL,
+        count_source = opt$`count-source`
     )
 
     # Save counts
@@ -88,7 +94,8 @@ if (!is.null(opt$bam)) {
             counts <- generate_counts(
                 bam_file = bam_file,
                 target_bed = opt$target,
-                wgs_bin_size = if (is.null(opt$target)) opt$`wgs-bin-size` else NULL
+                wgs_bin_size = if (is.null(opt$target)) opt$`wgs-bin-size` else NULL,
+                count_source = opt$`count-source`
             )
 
             output_file <- file.path(output_dir, paste0(basename(bam_file), ".counts.RDS"))
@@ -105,7 +112,8 @@ if (!is.null(opt$bam)) {
             counts <- generate_counts(
                 bam_file = bam_file,
                 target_bed = opt$target,
-                wgs_bin_size = if (is.null(opt$target)) opt$`wgs-bin-size` else NULL
+                wgs_bin_size = if (is.null(opt$target)) opt$`wgs-bin-size` else NULL,
+                count_source = opt$`count-source`
             )
 
             output_file <- file.path(output_dir, paste0(basename(bam_file), ".counts.RDS"))

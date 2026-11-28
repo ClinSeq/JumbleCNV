@@ -318,7 +318,7 @@ writeLines(c(
           FRAGMENT_MEAN, FRAGMENT_SD, FRAGMENT_MIN, FRAGMENT_MAX, READ_LENGTH),
   "- Flagged records: QC-fail pairs (1.5 %), duplicate pairs (3.5 % of ok fragments), secondary and supplementary",
   "  single reads (1 % each). `truth/test_sample_1_fragments.tsv.gz` lists every fragment of `test_sample.bam` with",
-  "  its class. The counts files here are the midpoint counts of all proper pairs, duplicate and QC-fail pairs included",
+  "  its class. The counts files here are the midpoint counts of all facing pairs, duplicate and QC-fail pairs included",
   "  (`tests/testthat/test-planted-truth.R`).",
   "- Samples (`truth/samples.tsv`): five event-free normals (`ref_sample_1..5`), `test_sample_1` (tumour fraction 0.6;",
   "  SNP VCF), `test_sample_2` (tumour fraction 0.3; no VCF). Planted events with expected log2 ratio and major-allele",

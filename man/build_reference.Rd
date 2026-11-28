@@ -11,7 +11,8 @@ build_reference(
   output_file = NULL,
   cores = 1,
   mirror = NULL,
-  sample_metadata = NULL
+  sample_metadata = NULL,
+  exclude_long_fragments = FALSE
 )
 }
 \arguments{
@@ -32,6 +33,12 @@ count files.}
 \item{sample_metadata}{Optional per-sample metadata: a data frame or the path to a CSV with a \code{sample} column
 (count-file base names without \code{.counts.RDS}) and any of \code{specimen_type}, \code{assay},
 \code{batch}. Carried in the reference and summarised in every run manifest; nothing is computed from it.}
+
+\item{exclude_long_fragments}{If \code{TRUE}, the reference is marked to use the count of fragments of up to
+300 bp (\code{count_medium}) as the depth signal, and \code{\link{run_jumble}} follows it for the reference
+samples and the query. For count files made from consensus-read BAM files, where pairs longer than 300 bp can
+lose the aligner's proper-pair flag in stretches of the genome and are then not counted. Every count file must
+hold \code{count_medium}.}
 }
 \value{
 The reference object (invisibly if saved).

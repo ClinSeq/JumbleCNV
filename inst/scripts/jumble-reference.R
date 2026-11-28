@@ -31,6 +31,10 @@ option_list <- list(
         type = "character", default = NULL,
         help = "CSV with a 'sample' column (count-file base names) and any of specimen_type, assay, batch [default: none]",
         metavar = "FILE"
+    ),
+    make_option("--exclude-long-fragments",
+        action = "store_true", default = FALSE,
+        help = "Mark the reference to use fragments of up to 300 bp as the depth signal; runs against it follow."
     )
 )
 
@@ -90,7 +94,8 @@ reference <- build_reference(
     genome = opt$genome,
     output_file = opt$output,
     cores = opt$cores,
-    sample_metadata = opt$metadata
+    sample_metadata = opt$metadata,
+    exclude_long_fragments = isTRUE(opt[["exclude-long-fragments"]])
 )
 
 cat("\n✓ Reference built successfully\n")

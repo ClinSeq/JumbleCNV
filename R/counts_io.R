@@ -4,7 +4,9 @@
 # released version stay readable and give identical results; nothing here changes a count.
 
 COUNTS_SCHEMA_VERSION <- "1"
-DEFAULT_COUNT_SOURCE <- "fragment_midpoint"
+DEFAULT_COUNT_SOURCE <- "fragment_midpoint_inward"   # the kind of count generate_counts() writes
+LEGACY_COUNT_SOURCE <- "fragment_midpoint"           # the kind of a file that names none
+COUNT_SOURCES <- c(DEFAULT_COUNT_SOURCE, LEGACY_COUNT_SOURCE)   # the kinds count_fragment_midpoints() counts
 
 #' Kind of count held by a counts object
 #'
@@ -14,7 +16,7 @@ DEFAULT_COUNT_SOURCE <- "fragment_midpoint"
 #' @return Character scalar.
 #' @noRd
 count_source_of <- function(counts) {
-  if (is.null(counts$count_source)) DEFAULT_COUNT_SOURCE else as.character(counts$count_source)
+  if (is.null(counts$count_source)) LEGACY_COUNT_SOURCE else as.character(counts$count_source)
 }
 
 #' Kind of count a reference was built from
@@ -24,7 +26,19 @@ count_source_of <- function(counts) {
 reference_count_source <- function(reference) {
   if (!is.null(reference$count_source)) return(as.character(reference$count_source))
   if (!is.null(reference$allcounts) && length(reference$allcounts) > 0) return(count_source_of(reference$allcounts[[1]]))
-  DEFAULT_COUNT_SOURCE
+  LEGACY_COUNT_SOURCE
+}
+
+#' Stop when counts objects lack the count of fragments of up to 300 bp
+#' @param counts_list List of counts objects.
+#' @param what What the objects are, for the message.
+#' @return `NULL`, invisibly.
+#' @noRd
+require_medium_counts <- function(counts_list, what) {
+  n <- sum(vapply(counts_list, function(x) is.null(x$count_medium), logical(1)))
+  if (n > 0) stop(sprintf("exclude_long_fragments: %d of %d %s hold no count of fragments of up to 300 bp (count_medium).",
+                          n, length(counts_list), what), call. = FALSE)
+  invisible(NULL)
 }
 
 chromosome_style_of <- function(ranges) {
@@ -88,7 +102,7 @@ check_counts <- function(x, reference = NULL) {
   schema <- if (!is.null(counts$counts_schema_version)) as.character(counts$counts_schema_version) else "legacy"
   variant <- if (schema != "legacy") paste0("schema ", schema) else if (is.null(counts$count_medium)) "legacy, before count_medium (two count windows)" else "legacy, 0.5 to 0.6 shape"
   if (!is.null(counts$count_all)) variant <- paste(variant, "with count_all")
-  if (is.null(counts$count_source)) repairs <- c(repairs, sprintf("count_source absent: taken as '%s'", DEFAULT_COUNT_SOURCE))
+  if (is.null(counts$count_source)) repairs <- c(repairs, sprintf("count_source absent: taken as '%s'", LEGACY_COUNT_SOURCE))
   if (is.null(counts$count_medium)) repairs <- c(repairs, "count_medium absent: count is used where count_medium would be")
 
   duplicates <- 0L; phantom <- 0L
@@ -107,7 +121,9 @@ check_counts <- function(x, reference = NULL) {
     ref$count_source <- reference_count_source(reference)
     kind <- count_source_of(counts)
     if (!identical(kind, ref$count_source))
-      issues <- c(issues, sprintf("count_source '%s' differs from the reference's '%s'; kinds are never mixed", kind, ref$count_source))
+      issues <- c(issues, paste0(
+        sprintf("count_source '%s' differs from the reference's '%s'; kinds are never mixed", kind, ref$count_source),
+        if (ref$count_source %in% COUNT_SOURCES) sprintf(" (count the BAM file with count_source = \"%s\", or build a reference from counts of kind '%s')", ref$count_source, kind)))
     if (!is.na(style) && !is.na(ref$style) && style != ref$style)
       repairs <- c(repairs, sprintf("chromosome names converted from %s to the reference's %s style", style, ref$style))
     if (!is.null(counts$ranges) && !is.null(reference$ranges)) {
@@ -171,7 +187,7 @@ read_counts <- function(x, reference = NULL, quiet = FALSE) {
   if (!chk$usable) stop("Counts cannot be used: ", paste(chk$issues, collapse = "; "), call. = FALSE)
   if (!quiet && length(chk$repairs)) message("read_counts: ", paste(chk$repairs, collapse = "; "))
 
-  if (is.null(counts$count_source)) counts$count_source <- DEFAULT_COUNT_SOURCE
+  if (is.null(counts$count_source)) counts$count_source <- LEGACY_COUNT_SOURCE
   if (is.null(counts$counts_schema_version)) counts$counts_schema_version <- "legacy"
   if (!is.null(reference) && !is.na(chk$chromosome_style) && !is.na(chk$reference$style) &&
       chk$chromosome_style != chk$reference$style) {
@@ -254,7 +270,7 @@ read_counts_tsv <- function(path) {
     flag = if (is.null(empty_to_null(vals["flag"]))) NULL else as.integer(vals["flag"]),
     count = tab$count, count_short = tab$count_short,
     count_medium = if ("count_medium" %in% names(tab)) tab$count_medium else NULL,
-    count_source = if (is.null(empty_to_null(vals["count_source"]))) DEFAULT_COUNT_SOURCE else unname(vals["count_source"]),
+    count_source = if (is.null(empty_to_null(vals["count_source"]))) LEGACY_COUNT_SOURCE else unname(vals["count_source"]),
     counts_schema_version = if (is.null(empty_to_null(vals["counts_schema_version"]))) COUNTS_SCHEMA_VERSION else unname(vals["counts_schema_version"])
   )
   if ("count_all" %in% names(tab)) counts$count_all <- tab$count_all

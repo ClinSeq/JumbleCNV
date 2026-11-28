@@ -4,7 +4,12 @@
 \alias{generate_counts}
 \title{Generate Read Counts from BAM File}
 \usage{
-generate_counts(bam_file, target_bed = NULL, wgs_bin_size = 10000)
+generate_counts(
+  bam_file,
+  target_bed = NULL,
+  wgs_bin_size = 10000,
+  count_source = c("fragment_midpoint_inward", "fragment_midpoint")
+)
 }
 \arguments{
 \item{bam_file}{Path to the input BAM file.}
@@ -14,6 +19,11 @@ generate_counts(bam_file, target_bed = NULL, wgs_bin_size = 10000)
 NULL, WGS mode is used.}
 
 \item{wgs_bin_size}{Bin size for WGS mode (default: 10000).}
+
+\item{count_source}{Which records stand for a fragment: \code{"fragment_midpoint_inward"} (default; pairs whose
+reads face each other on one chromosome) or \code{"fragment_midpoint"} (pairs the aligner flagged as proper).
+See \code{\link{count_fragment_midpoints}}. A reference is built from counts of one kind, and counts are run
+against a reference of their own kind.}
 }
 \value{
 A list containing counts, ranges, and metadata.

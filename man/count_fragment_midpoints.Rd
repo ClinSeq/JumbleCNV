@@ -11,7 +11,8 @@ count_fragment_midpoints(
     300)),
   mapq = 20,
   flag_mask = 2816,
-  yield_size = 1e+06
+  yield_size = 1e+06,
+  count_source = c("fragment_midpoint_inward", "fragment_midpoint")
 )
 }
 \arguments{
@@ -24,24 +25,35 @@ header.}
 
 \item{mapq}{Minimum mapping quality of the first-in-pair record.}
 
-\item{flag_mask}{Flag bits that, all set together, exclude a record.}
+\item{flag_mask}{Flag bits that, all set together, exclude a record (\code{"fragment_midpoint"} only).}
 
 \item{yield_size}{Records read per chunk.}
+
+\item{count_source}{Which records stand for a fragment: \code{"fragment_midpoint_inward"} (default) or
+\code{"fragment_midpoint"}.}
 }
 \value{
 A named list with one integer vector per window, each parallel to \code{ranges}.
 }
 \description{
-The counter behind every Jumble counts file (\code{count_source = "fragment_midpoint"}, see
-\code{inst/schema/counts_schema.md}). One pass over the BAM counts, for each bin and each template-length window, the
-read pairs whose fragment midpoint falls in the bin. The rules:
+The counter behind every Jumble counts file (see \code{inst/schema/counts_schema.md}). One pass over the BAM counts, for
+each bin and each template-length window, the read pairs whose fragment midpoint falls in the bin. Which records
+stand for a fragment depends on \code{count_source}:
 }
 \details{
 \itemize{
-\item A record is a candidate when its flag has both the proper-pair bit (2) and the first-in-pair bit (64); the
-mate's record is never consulted. It is dropped when all bits of \code{flag_mask} are set in its flag (a mask of 2816
-therefore drops a record only when it is at once secondary, QC-failed and supplementary), or when its
-mapping quality is below \code{mapq} (255, "unavailable", passes).
+\item \code{"fragment_midpoint_inward"}: a first-in-pair record (bit 64) that is not secondary or supplementary, whose read
+and mate are mapped to the same chromosome, on opposite strands and facing each other (a forward-strand record
+with positive \code{tlen}, a reverse-strand record with negative \code{tlen}). The aligner's proper-pair bit is not read
+and \code{flag_mask} is not applied.
+\item \code{"fragment_midpoint"}: a record whose flag has both the proper-pair bit (2) and the first-in-pair bit (64). It
+is dropped when all bits of \code{flag_mask} are set in its flag (a mask of 2816 therefore drops a record only when
+it is at once secondary, QC-failed and supplementary).
+}
+
+Counts of the two kinds are not interchangeable. Under both, the mate's record is never consulted and a record is
+dropped when its mapping quality is below \code{mapq} (255, "unavailable", passes). The remaining rules:
+\itemize{
 \item The template length \code{tlen} is taken as its absolute value and must satisfy \verb{lo <= |tlen| <= hi} for a window
 \code{c(lo, hi)}; the window for \code{count} is \code{c(0, 1000)}.
 \item The fragment starts at the record's leftmost aligned position for a forward-strand record, and at

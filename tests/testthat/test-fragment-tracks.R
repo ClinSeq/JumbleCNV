@@ -33,5 +33,5 @@ test_that("the short-fragment track is off by default and does not touch the mai
   expect_identical(on$manifest[item == "short_fragment_track"]$value, "TRUE")
   expect_identical(off$manifest[item == "exclude_long_fragments"]$value, "FALSE")
   expect_false(formals(run_jumble)$short_fragment_track)
-  expect_false(formals(run_jumble)$exclude_long_fragments)
+  expect_null(formals(run_jumble)$exclude_long_fragments)
 })

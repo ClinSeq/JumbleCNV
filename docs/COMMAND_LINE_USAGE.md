@@ -45,6 +45,7 @@ Rscript jumble-count.R -b sample.bam -w 10000
 - `-c, --cores N`: Number of cores for parallel processing [default: 1]
 - `-w, --wgs-bin-size N`: Bin size for WGS mode [default: 10000]
 - `-o, --output DIR`: Output directory [default: current directory]
+- `--count-source KIND`: Kind of count, `fragment_midpoint_inward` (pairs whose reads face each other) or `fragment_midpoint` (pairs the aligner flagged as proper); must be the kind of the reference the counts are run against [default: fragment_midpoint_inward]
 
 **Output:** `<input_bam>.counts.RDS`
 
@@ -66,6 +67,7 @@ Rscript jumble-reference.R -i reference_counts/ -a biomart -o reference.RDS -c 4
 - `-o, --output FILE`: Output file path [default: auto-generated]
 - `-c, --cores N`: Number of cores [default: 1]
 - `-m, --metadata FILE`: Optional CSV with a `sample` column (count-file base names) and any of `specimen_type`, `assay`, `batch`; carried in the reference and stated in every run manifest
+- `--exclude-long-fragments`: Mark the reference to use fragments ≤300 bp as the depth signal; runs against it follow
 
 **Output:** `<target_bed>.reference.RDS`
 
@@ -105,7 +107,7 @@ Rscript jumble-run.R -r reference.RDS -b sample.bam -v germline.vcf.gz -s somati
 - `-a, --alpha N`: Accepted but not applied: segmentation uses α = 0.01 for panels and 10⁻⁵ for WGS (`docs/METHODS.md` 5.1)
 - `-c, --correction METHOD`: `optim` (joint L1 + total-variation fit, default) or `rlm` (Huber regression)
 - `--vcf-sample NAME`: Exact name of the tumour's column in the SNP VCF (optional)
-- `--exclude-long-fragments`: Use fragments ≤300 bp as the depth signal (research option, off by default)
+- `--exclude-long-fragments`: Use fragments ≤300 bp as the depth signal; without it the reference's own setting applies
 - `--short-fragment-track`: Also normalise the ≤150 bp fragment count into `log2_short` (research option, off by default)
 - `-p, --prefix STR`: Prefix for the output file names [default: the input file's base name]
 - `--gene-list FILE`: Gene list whose genes are labelled (optional; format in `?run_jumble`)

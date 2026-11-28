@@ -102,10 +102,8 @@ test_that("planted copy-number events are recovered in test_sample_2 (tumour fra
   expect_false(file.exists(file.path(r$out, "test_sample_2.jumble_snps.csv")))
 })
 
-test_that("the fixture counts are the fragment-midpoint counts of all proper pairs in the fixture BAM", {
-  # The flag mask drops a read only when every bit of the mask
-  # is set, so flag 2816 (secondary + QC-fail + supplementary) excludes nothing that occurs in practice, and duplicate
-  # and QC-fail pairs are counted like any other proper pair.
+test_that("the fixture counts are the fragment-midpoint counts of all facing pairs in the fixture BAM", {
+  # Duplicate and QC-fail pairs are counted like any other pair; secondary and supplementary records are not.
   td <- fixture_dir()
   frags <- data.table::fread(text = readLines(gzfile(file.path(td, "truth", "test_sample_1_fragments.tsv.gz"))))
   counts <- readRDS(file.path(td, "samples", "test_sample_1.counts.RDS"))
@@ -118,7 +116,7 @@ test_that("the fixture counts are the fragment-midpoint counts of all proper pai
                                   IRanges::IRanges(ok_only$start + ok_only$length %/% 2L, ok_only$start + ok_only$length %/% 2L))
   ok_count <- GenomicRanges::countOverlaps(counts$ranges, ok_gr)
 
-  expect_lt(abs(sum(counts$count) - nrow(pairs)) / nrow(pairs), 0.001)     # every proper pair counted once
+  expect_lt(abs(sum(counts$count) - nrow(pairs)) / nrow(pairs), 0.001)     # every pair counted once       
   expect_gt(mean(counts$count == all_pairs_count), 0.95)                   # bamsignals' half-base shift on even
   expect_lt(mean(abs(counts$count - all_pairs_count)), 0.1)                # template lengths moves a few edge cases
   expect_gt(mean(counts$count - ok_count), 1)                              # flagged pairs (5 %) are in the counts

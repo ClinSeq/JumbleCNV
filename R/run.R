@@ -75,12 +75,14 @@ reorder_counts_to_reference <- function(counts, reference) {
 #' @return Counts list
 #' @noRd
 generate_counts_from_bam <- function(bam_file, reference, output_dir) {
+  # a BAM file is counted as the reference's kind of count
   source <- reference_count_source(reference)
-  if (!identical(source, DEFAULT_COUNT_SOURCE)) {
-    stop("The reference holds counts of kind '", source, "'; a BAM file is counted as '", DEFAULT_COUNT_SOURCE,
-         "', and kinds are never mixed.", call. = FALSE)
+  if (!source %in% COUNT_SOURCES) {
+    stop("The reference holds counts of kind '", source, "'; a BAM file is counted as '",
+         paste(COUNT_SOURCES, collapse = "' or '"), "', and kinds are never mixed.", call. = FALSE)
   }
-  flag <- if (!is.null(reference$flag)) reference$flag else 2816
+  # the flag mask belongs to "fragment_midpoint"
+  flag <- if (!identical(source, LEGACY_COUNT_SOURCE)) NULL else if (!is.null(reference$flag)) reference$flag else 2816
 
   # The reference's bins in the BAM's chromosome naming, as generate_counts() names the bins it counts.
   bins <- reference$ranges
@@ -92,8 +94,8 @@ generate_counts_from_bam <- function(bam_file, reference, output_dir) {
          ". The BAM file and the reference must be on the same genome.", call. = FALSE)
   }
 
-  message("Counting reads...")
-  n <- count_fragment_midpoints(bam_file, bins, mapq = 20, flag_mask = flag,
+  message("Counting reads as '", source, "', the reference's kind of count...")
+  n <- count_fragment_midpoints(bam_file, bins, mapq = 20, flag_mask = if (is.null(flag)) 2816 else flag, count_source = source,
                                 tlen_windows = list(count = c(0, 1000), count_short = c(0, 150), count_medium = c(0, 300)))
   counts <- list(
     input_bam_file = bam_file,
@@ -104,9 +106,10 @@ generate_counts_from_bam <- function(bam_file, reference, output_dir) {
     count_medium = n$count_medium,
     flag = flag,
     genome = reference$genome,
-    count_source = DEFAULT_COUNT_SOURCE,
+    count_source = source,
     counts_schema_version = COUNTS_SCHEMA_VERSION
   )
+  if (is.null(flag)) counts$flag <- NULL
 
   saveRDS(counts, file.path(output_dir, paste0(basename(bam_file), ".counts.RDS")))
   counts
@@ -804,13 +807,15 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
 #'   data frame, or a fitted object evaluated through \code{predict()} (may need its fitting package). It is
 #'   applied to the same features as JumbleHRD and written as \code{<sample>.custom_hrd.csv}, beside the bundled
 #'   model's \code{<sample>.jumble_hrd.csv}.
-#' @param tumour_fraction Optional externally supplied tumour DNA fraction in [0, 1];
+#' @param tumour_fraction Optional externally supplied tumour DNA fraction between 0 and 1;
 #'   the value is recorded in the QC table (`tumour_fraction`, `tumour_fraction_source = "external"`) and the
 #'   manifest, and the feature-sweep row nearest to it is flagged (`at_supplied_fraction`).
-#' @param exclude_long_fragments If TRUE, use count_medium (fragments <=300bp)
-#'   instead of count (fragments up to 1,000 bp) as the main depth signal. Set to TRUE when
-#'   using clipoverlap BAMs where the midpoint calculation may be affected by
-#'   TLEN inflation from overlap clipping. A research option, off by default.
+#' @param exclude_long_fragments If \code{TRUE}, the count of fragments of up to 300 bp (\code{count_medium}) is
+#'   the depth signal for the query and the reference samples, in place of the count of fragments up to 1,000 bp.
+#'   \code{NULL} (default) follows the reference, which carries the choice made in \code{\link{build_reference}};
+#'   a reference without one uses the count of fragments up to 1,000 bp. For count files made from consensus-read
+#'   BAM files, where pairs longer than 300 bp can lose the aligner's proper-pair flag in stretches of the genome
+#'   and are then not counted. Stops when the query or a reference sample holds no \code{count_medium}.
 #' @param short_fragment_track If TRUE, also normalise the short-fragment count
 #'   (fragments <= 150 bp) into \code{log2_short}. A research option, off by
 #'   default; when off, \code{refmedian_short}, \code{rawLR_short} and
@@ -877,7 +882,7 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
                        snp_vcf = NULL, somatic_vcf = NULL, cores = 1,
                        genome = NULL, correction = "optim", hrd_model_file = NULL,
                        tumour_fraction = NULL, normal_sample = NULL, vcf_sample = NULL,
-                       exclude_long_fragments = FALSE, short_fragment_track = FALSE, annotation_mode = "auto",
+                       exclude_long_fragments = NULL, short_fragment_track = FALSE, annotation_mode = "auto",
                        prefix = NULL, gene_list = NULL, hotspot_list = NULL, ...) {
   if (!dir.exists(output_dir)) dir.create(output_dir, recursive = TRUE)
   gene_list_table <- read_gene_list(gene_list)
@@ -896,6 +901,11 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
   # 2. Load or Generate Counts
   message("Generating counts for query sample...")
   counts <- load_or_generate_counts(bam_file, reference, output_dir)
+  if (is.null(exclude_long_fragments)) exclude_long_fragments <- isTRUE(reference$exclude_long_fragments)
+  if (isTRUE(exclude_long_fragments)) {
+    require_medium_counts(list(counts), "query counts")
+    require_medium_counts(reference$allcounts, "reference samples")
+  }
   
   # 3. Leave-Me-Out: Check if test sample exists in reference by counting data
   if (!is.null(reference$allcounts)) {

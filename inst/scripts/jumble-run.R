@@ -41,7 +41,7 @@ option_list <- list(
     ),
     make_option("--exclude-long-fragments",
         action = "store_true", default = FALSE,
-        help = "Exclude long fragments (>300bp) from depth signal, using only fragments ≤300bp. Research option; for clipoverlap BAMs."
+        help = "Use fragments of up to 300 bp as the depth signal. Without it, the reference's own setting applies."
     ),
     make_option("--vcf-sample",
         type = "character", default = NULL,
@@ -154,7 +154,7 @@ result <- run_jumble(
     alpha = opt$alpha,
     correction = opt$correction,
     hrd_model_file = opt$model,
-    exclude_long_fragments = isTRUE(opt[["exclude-long-fragments"]]),
+    exclude_long_fragments = if (isTRUE(opt[["exclude-long-fragments"]])) TRUE else NULL,
     short_fragment_track = isTRUE(opt[["short-fragment-track"]]),
     vcf_sample = opt[["vcf-sample"]],
     prefix = opt$prefix,

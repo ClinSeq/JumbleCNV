@@ -3,9 +3,10 @@
 
 probe_chrom_lengths <- c("1" = 249250621, "2" = 243199373)
 
-sam_record <- function(name, flag, pos, mapq = 60, cigar = "100M", pnext = 0, tlen = 0, chrom = "1", seqlen = NULL) {
+sam_record <- function(name, flag, pos, mapq = 60, cigar = "100M", pnext = 0, tlen = 0, chrom = "1", seqlen = NULL,
+                       rnext = NULL) {
   if (is.null(seqlen)) seqlen <- sum(as.integer(regmatches(cigar, gregexpr("[0-9]+(?=[MIS=X])", cigar, perl = TRUE))[[1]]))
-  rnext <- if (pnext > 0) "=" else "*"
+  if (is.null(rnext)) rnext <- if (pnext > 0) "=" else "*"
   sprintf("%s\t%d\t%s\t%d\t%d\t%s\t%s\t%d\t%d\t%s\t*", name, flag, chrom, pos, mapq, cigar, rnext, pnext, tlen, strrep("A", seqlen))
 }
 

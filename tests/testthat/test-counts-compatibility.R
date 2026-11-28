@@ -2,12 +2,20 @@ library(testthat)
 library(JumbleCNV)
 
 # Counts files of every released shape stay readable and give identical results (inst/schema/counts_schema.md). The
-# historical variants are derived here from the synthetic fixture by changing shape only, never a count.
+# historical variants are derived here from the synthetic fixture by changing shape only, never a count. Every
+# historical shape is of the kind "fragment_midpoint", so the fixture is used relabelled as that kind.
 
 fixture_paths <- function() {
   td <- system.file("testdata", "gene_panel", package = "JumbleCNV")
   if (td == "") td <- "inst/testdata/gene_panel"
-  list(td = td, counts = file.path(td, "samples", "test_sample_2.counts.RDS"), reference = file.path(td, "reference.RDS"))
+  dir <- file.path(tempdir(), "flagged_kind_fixture")
+  counts <- file.path(dir, "test_sample_2.counts.RDS"); reference <- file.path(dir, "reference.RDS")
+  if (!file.exists(reference) && file.exists(file.path(td, "reference.RDS"))) {
+    dir.create(dir, showWarnings = FALSE)
+    saveRDS(as_flagged_kind(readRDS(file.path(td, "samples", "test_sample_2.counts.RDS"))), counts)
+    saveRDS(as_flagged_kind(readRDS(file.path(td, "reference.RDS"))), reference)
+  }
+  list(td = td, counts = counts, reference = reference)
 }
 
 run_counts <- function(counts_path, reference_path) {
@@ -150,6 +158,8 @@ test_that("counts generated from a BAM carry the kind and schema version", {
   bed <- system.file("testdata", "gene_panel", "synthetic_panel.bed", package = "JumbleCNV")
   if (bed == "") bed <- "inst/testdata/gene_panel/synthetic_panel.bed"
   counts <- generate_counts(bam, target_bed = bed)
-  expect_equal(counts$count_source, "fragment_midpoint")
+  expect_equal(counts$count_source, "fragment_midpoint_inward")
   expect_equal(counts$counts_schema_version, "1")
+  bundled <- file.path(dirname(bed), c("samples/test_sample_1.counts.RDS", "reference.RDS"))
+  for (f in bundled) expect_identical(JumbleCNV:::count_source_of(readRDS(f)), counts$count_source)   # as the vignette relies on
 })

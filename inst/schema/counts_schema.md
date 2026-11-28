@@ -11,7 +11,7 @@ A named list. Fields marked "always" exist in every released version; the rest a
 | field | since | content |
 |---|---|---|
 | `ranges` | always | `GRanges` of bins, one per count; target bins (200 bp, from the BED) and background bins (1 Mb, or the remaining gap when shorter) for a panel, or fixed-width bins for whole genome |
-| `count` | always | midpoint count of all proper pairs per bin (see "Counter definition") |
+| `count` | always | midpoint count of the pairs per bin, for template lengths up to 1,000 (see "The kind of count") |
 | `count_short` | always | the same for pairs with template length ≤ 150 |
 | `count_medium` | 0.4 | the same for pairs with template length ≤ 300; when absent, `count` is used in its place |
 | `count_all` | legacy | an alias for the all-pairs count in some files; carried through when present |
@@ -20,9 +20,9 @@ A named list. Fields marked "always" exist in every released version; the rest a
 | `target_bed_file` | early | the panel BED (path or basename); absent or `NULL` means whole genome |
 | `bed` | 0.5 | `data.table` of the BED rows as loaded (`target`, `bed_name`, `chromosome`, `start`, `end`) |
 | `genome` | 0.5 | `"hg19"` or `"hg38"`, detected from the chromosome 1 length |
-| `flag` | 0.5 | the `filteredFlag` value passed to the counter (2816) |
+| `flag` | 0.5 | the `filteredFlag` value passed to the counter (2816); `fragment_midpoint` only |
 | `date_count` | early | timestamp of counting; informational |
-| `count_source` | 1 | the kind of count; absent means `"fragment_midpoint"` (the only kind) |
+| `count_source` | 1 | the kind of count, `"fragment_midpoint_inward"` or `"fragment_midpoint"`; absent means `"fragment_midpoint"` |
 | `counts_schema_version` | 1 | `"1"`; absent means a legacy file |
 
 Chromosome names follow the BAM (`1` or `chr1`); `read_counts()` converts them to the reference's style.
@@ -37,10 +37,25 @@ Chromosome names follow the BAM (`1` or `chr1`); `read_counts()` converts them t
 
 ## The kind of count: `count_source`
 
-`fragment_midpoint` (the only kind) is defined by the rules below, which
-`count_fragment_midpoints()` implements (`tests/testthat/test-counting.R` pins the rule table and, when bamsignals is
-installed, the equality with `bamsignals::bamCount(paired.end = "midpoint", mapq = 20, filteredFlag = 2816)`). Any
-tool claiming to produce this kind of count must satisfy them bin for bin.
+Two kinds exist. `fragment_midpoint_inward` is what `generate_counts()` writes unless asked otherwise.
+`fragment_midpoint` is the kind of every file that names none, and is written with
+`count_source = "fragment_midpoint"`. They differ in which BAM records stand for a fragment (rules 1 and 2) and share
+rules 3 to 7. `count_fragment_midpoints()` implements both; `tests/testthat/test-counting-inward.R` and
+`tests/testthat/test-counting.R` pin the rule tables and, for `fragment_midpoint` when bamsignals is installed, the
+equality with `bamsignals::bamCount(paired.end = "midpoint", mapq = 20, filteredFlag = 2816)`. Any tool claiming to
+produce a kind of count must satisfy its rules bin for bin.
+
+`fragment_midpoint_inward`:
+
+1. A BAM record is a candidate when it is paired (bit 1) and first in pair (64), the read and its mate are mapped
+   (bits 4 and 8 not set), and it is neither secondary (256) nor supplementary (2048). The proper-pair bit (2) is
+   not read. The mate record is never consulted; a first-in-pair record without its mate is counted, a mate record
+   alone is not. Duplicate (1024) and QC-fail (512) pairs are counted like any other pair.
+2. A candidate is dropped unless its mate is on the same chromosome (RNEXT), the read and its mate are on opposite
+   strands (bits 16 and 32 differ) and they face each other: TLEN is positive for a forward-strand record and
+   negative for a reverse-strand record. A record with TLEN 0 is dropped.
+
+`fragment_midpoint`:
 
 1. A BAM record is a candidate when its flag has the proper-pair bit (2) and the first-in-pair bit (64) set. The mate
    record is never consulted; a first-in-pair record without its mate is counted, a mate record alone is not. A
@@ -49,6 +64,9 @@ tool claiming to produce this kind of count must satisfy them bin for bin.
 2. A candidate is dropped when all bits of 2816 (512 QC-fail, 256 secondary, 2048 supplementary) are set at once in
    its flag. Duplicate (1024) and QC-fail (512) pairs are therefore counted like any other pair, and so are secondary
    or supplementary records that carry bits 2 and 64; the mask excludes nothing that occurs in practice.
+
+Both kinds:
+
 3. A candidate is dropped when its mapping quality is below 20; 255 ("unavailable") passes. The mate's quality is
    irrelevant.
 4. `|TLEN|` must lie within the window, bounds inclusive: `count` 0 to 1000, `count_short` 0 to 150, `count_medium` 0
@@ -62,8 +80,8 @@ tool claiming to produce this kind of count must satisfy them bin for bin.
    may overlap or be unordered; a bin on a sequence absent from the BAM header is an error.
 
 A counter that excludes duplicates, or counts per-base coverage from a depth track, produces a different kind of count
-and must carry another `count_source`. A reference is built from one kind only, and `read_counts()` refuses counts
-whose kind differs from the reference's.
+and must carry another `count_source`. A reference is built from one kind only, `read_counts()` refuses counts
+whose kind differs from the reference's, and `run_jumble()` counts a BAM file as its reference's kind.
 
 ## Bin definition
 

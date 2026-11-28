@@ -7,6 +7,10 @@
 #'   \code{rtracklayer::import()} reads a BED file; a \code{name} metadata column is kept as the target name). If
 #'   NULL, WGS mode is used.
 #' @param wgs_bin_size Bin size for WGS mode (default: 10000).
+#' @param count_source Which records stand for a fragment: \code{"fragment_midpoint_inward"} (default; pairs whose
+#'   reads face each other on one chromosome) or \code{"fragment_midpoint"} (pairs the aligner flagged as proper).
+#'   See \code{\link{count_fragment_midpoints}}. A reference is built from counts of one kind, and counts are run
+#'   against a reference of their own kind.
 #'
 #' @return A list containing counts, ranges, and metadata.
 #' @importFrom Rsamtools BamFile
@@ -20,7 +24,9 @@
 #'   names(counts)
 #' }
 #' @export
-generate_counts <- function(bam_file, target_bed = NULL, wgs_bin_size = 10000) {
+generate_counts <- function(bam_file, target_bed = NULL, wgs_bin_size = 10000,
+                            count_source = c("fragment_midpoint_inward", "fragment_midpoint")) {
+  count_source <- match.arg(count_source)
   
   # 1. Validation and Setup
   if (!file.exists(bam_file)) stop("BAM file not found: ", bam_file)
@@ -66,10 +72,10 @@ generate_counts <- function(bam_file, target_bed = NULL, wgs_bin_size = 10000) {
   }
   
   # 4. Count Reads
-  counts <- perform_bin_counts(bam_file, ranges)
+  counts <- perform_bin_counts(bam_file, ranges, count_source)
   
   # 5. Construct Output
-  list(
+  out <- list(
     input_bam_file = bam_file,
     target_bed_file = target_bed,
     date_count = date(),
@@ -81,9 +87,11 @@ generate_counts <- function(bam_file, target_bed = NULL, wgs_bin_size = 10000) {
     count = counts$all,
     count_short = counts$short,
     count_medium = counts$medium,
-    count_source = DEFAULT_COUNT_SOURCE,
+    count_source = count_source,
     counts_schema_version = COUNTS_SCHEMA_VERSION
   )
+  if (is.null(counts$flag)) out$flag <- NULL   # the flag mask belongs to "fragment_midpoint" only
+  out
 }
 
 # ==============================================================================
@@ -325,9 +333,12 @@ create_wgs_bins <- function(chromlength, bin_size) {
 #' Perform BAM Counting
 #' @return A list containing total, short-fragment, medium-fragment, and flag-count vectors.
 #' @noRd
-perform_bin_counts <- function(bam_file, ranges) {
-  flag <- 2816 # secondary (256), QC fail (512), supplementary (2048): drops a record only when all three bits are set
-  counts <- count_fragment_midpoints(bam_file, ranges, mapq = 20, flag_mask = flag,
+perform_bin_counts <- function(bam_file, ranges, count_source = DEFAULT_COUNT_SOURCE) {
+  # the flag mask belongs to "fragment_midpoint": secondary (256), QC fail (512), supplementary (2048), dropping a
+  # record only when all three bits are set
+  flag <- if (identical(count_source, LEGACY_COUNT_SOURCE)) 2816 else NULL
+  counts <- count_fragment_midpoints(bam_file, ranges, mapq = 20, flag_mask = if (is.null(flag)) 2816 else flag,
+                                     count_source = count_source,
                                      tlen_windows = list(all = c(0, 1000), short = c(0, 150), medium = c(0, 300)))
   list(flag = flag, all = counts$all, short = counts$short, medium = counts$medium)
 }

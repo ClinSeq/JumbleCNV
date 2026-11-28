@@ -72,7 +72,7 @@ test_that("the run manifest records versions, digests and parameters without pat
   expect_identical(v[["output_schema_version"]], "8")
   expect_identical(v[["jumble_hrd_digest"]], jumble_hrd_model()$digest)
   expect_identical(v[["jumble_version"]], as.character(utils::packageVersion("JumbleCNV")))
-  expect_identical(v[["count_source"]], "fragment_midpoint")
+  expect_identical(v[["count_source"]], "fragment_midpoint_inward")
   expect_identical(v[["input_file"]], "test_sample_1.counts.RDS")
   expect_identical(v[["reference_file"]], "reference.RDS")
   expect_identical(v[["snp_vcf"]], "test_sample_1.vcf.gz")

@@ -1,13 +1,20 @@
 #' Count Fragment Midpoints in Bins
 #'
-#' The counter behind every Jumble counts file (`count_source = "fragment_midpoint"`, see
-#' `inst/schema/counts_schema.md`). One pass over the BAM counts, for each bin and each template-length window, the
-#' read pairs whose fragment midpoint falls in the bin. The rules:
+#' The counter behind every Jumble counts file (see `inst/schema/counts_schema.md`). One pass over the BAM counts, for
+#' each bin and each template-length window, the read pairs whose fragment midpoint falls in the bin. Which records
+#' stand for a fragment depends on `count_source`:
 #'
-#' * A record is a candidate when its flag has both the proper-pair bit (2) and the first-in-pair bit (64); the
-#'   mate's record is never consulted. It is dropped when all bits of `flag_mask` are set in its flag (a mask of 2816
-#'   therefore drops a record only when it is at once secondary, QC-failed and supplementary), or when its
-#'   mapping quality is below `mapq` (255, "unavailable", passes).
+#' * `"fragment_midpoint_inward"`: a first-in-pair record (bit 64) that is not secondary or supplementary, whose read
+#'   and mate are mapped to the same chromosome, on opposite strands and facing each other (a forward-strand record
+#'   with positive `tlen`, a reverse-strand record with negative `tlen`). The aligner's proper-pair bit is not read
+#'   and `flag_mask` is not applied.
+#' * `"fragment_midpoint"`: a record whose flag has both the proper-pair bit (2) and the first-in-pair bit (64). It
+#'   is dropped when all bits of `flag_mask` are set in its flag (a mask of 2816 therefore drops a record only when
+#'   it is at once secondary, QC-failed and supplementary).
+#'
+#' Counts of the two kinds are not interchangeable. Under both, the mate's record is never consulted and a record is
+#' dropped when its mapping quality is below `mapq` (255, "unavailable", passes). The remaining rules:
+#'
 #' * The template length `tlen` is taken as its absolute value and must satisfy `lo <= |tlen| <= hi` for a window
 #'   `c(lo, hi)`; the window for `count` is `c(0, 1000)`.
 #' * The fragment starts at the record's leftmost aligned position for a forward-strand record, and at
@@ -21,8 +28,10 @@
 #'   header.
 #' @param tlen_windows Named list of `c(lo, hi)` template-length windows (inclusive).
 #' @param mapq Minimum mapping quality of the first-in-pair record.
-#' @param flag_mask Flag bits that, all set together, exclude a record.
+#' @param flag_mask Flag bits that, all set together, exclude a record (`"fragment_midpoint"` only).
 #' @param yield_size Records read per chunk.
+#' @param count_source Which records stand for a fragment: `"fragment_midpoint_inward"` (default) or
+#'   `"fragment_midpoint"`.
 #' @return A named list with one integer vector per window, each parallel to `ranges`.
 #' @importFrom Rsamtools BamFile ScanBamParam scanBamFlag scanBam scanBamHeader yieldSize<-
 #' @importFrom GenomicRanges GRanges findOverlaps seqnames
@@ -38,7 +47,10 @@
 #' @export
 count_fragment_midpoints <- function(bam_file, ranges,
                                      tlen_windows = list(count = c(0, 1000), count_short = c(0, 150), count_medium = c(0, 300)),
-                                     mapq = 20, flag_mask = 2816, yield_size = 1e6) {
+                                     mapq = 20, flag_mask = 2816, yield_size = 1e6,
+                                     count_source = c("fragment_midpoint_inward", "fragment_midpoint")) {
+  count_source <- match.arg(count_source)
+  inward <- count_source == "fragment_midpoint_inward"
   if (!file.exists(bam_file)) stop("BAM file not found: ", bam_file)
   header_targets <- names(Rsamtools::scanBamHeader(bam_file)[[1]]$targets)
   missing <- setdiff(unique(as.character(GenomicRanges::seqnames(ranges))), header_targets)
@@ -49,16 +61,29 @@ count_fragment_midpoints <- function(bam_file, ranges,
   bins_chr <- as.character(GenomicRanges::seqnames(ranges))
 
   bf <- Rsamtools::BamFile(bam_file, yieldSize = yield_size)
-  param <- Rsamtools::ScanBamParam(flag = Rsamtools::scanBamFlag(isProperPair = TRUE, isFirstMateRead = TRUE),
-                        what = c("flag", "strand", "pos", "cigar", "isize", "mapq", "rname"))
+  flag_filter <- if (inward) {
+    Rsamtools::scanBamFlag(isPaired = TRUE, isFirstMateRead = TRUE, isUnmappedQuery = FALSE, hasUnmappedMate = FALSE)
+  } else {
+    Rsamtools::scanBamFlag(isProperPair = TRUE, isFirstMateRead = TRUE)
+  }
+  param <- Rsamtools::ScanBamParam(flag = flag_filter,
+                                   what = c("flag", "strand", "pos", "cigar", "isize", "mapq", "rname", if (inward) "mrnm"))
   open(bf)
   on.exit(close(bf), add = TRUE)
   repeat {
     chunk <- Rsamtools::scanBam(bf, param = param)[[1]]
     if (length(chunk$pos) == 0) break
     chunk$isize[is.na(chunk$isize)] <- 0L   # Rsamtools reports NA for a mate-unmapped record; the SAM TLEN is 0
-    keep <- !is.na(chunk$pos) & !is.na(chunk$mapq) & chunk$mapq >= mapq &
-      bitwAnd(chunk$flag, flag_mask) != flag_mask & as.character(chunk$rname) %in% bins_chr
+    keep <- !is.na(chunk$pos) & !is.na(chunk$mapq) & chunk$mapq >= mapq & as.character(chunk$rname) %in% bins_chr
+    if (inward) {
+      reverse <- as.character(chunk$strand) == "-"
+      mate_reverse <- bitwAnd(chunk$flag, 32L) != 0L
+      keep <- keep & bitwAnd(chunk$flag, 2304L) == 0L &                       # not secondary (256), not supplementary (2048)
+        !is.na(chunk$mrnm) & as.character(chunk$mrnm) == as.character(chunk$rname) & reverse != mate_reverse &
+        ((!reverse & chunk$isize > 0L) | (reverse & chunk$isize < 0L))
+    } else {
+      keep <- keep & bitwAnd(chunk$flag, flag_mask) != flag_mask
+    }
     if (!any(keep)) next
     tlen <- abs(chunk$isize[keep])
     rev <- as.character(chunk$strand[keep]) == "-"

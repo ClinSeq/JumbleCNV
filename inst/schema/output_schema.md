@@ -18,7 +18,7 @@ Two columns `item`, `value`; one row per item. Base names only, never paths.
 | `jumble_version` | package version |
 | `output_schema_version` | this document's version |
 | `counts_schema_version` | from the counts (`legacy` when absent; see `counts_schema.md`) |
-| `count_source` | kind of count (`fragment_midpoint`) |
+| `count_source` | kind of count (`fragment_midpoint_inward` or `fragment_midpoint`) |
 | `sample` | sample name |
 | `genome` | genome build from the reference (or counts) |
 | `input_file`, `input_md5`, `input_kind` | counts or BAM input; md5 when the file exists; `counts` or `bam` |
@@ -38,7 +38,7 @@ Two columns `item`, `value`; one row per item. Base names only, never paths.
 | `normal_sample`, `snp_mode` | the matched normal's VCF column when given; `tumour_only` or `tumour_normal`, `NA` without SNPs |
 | `snp_input` | what the SNP VCF held: `normal_genotyped` (a matched normal), `unfiltered` (homozygous sites present) or `het_filtered` (filtered to heterozygous sites upstream, inferred from the tumour's ratios); `NA` without SNPs |
 | `snp_vcf_sample` | the SNP VCF column read as the tumour (`NA` without a SNP VCF) |
-| `annotation_mode`, `correction`, `segmentation_alpha`, `exclude_long_fragments`, `short_fragment_track` | parameters as run (the last two research options, `FALSE` by default) |
+| `annotation_mode`, `correction`, `segmentation_alpha`, `exclude_long_fragments`, `short_fragment_track` | parameters as run (`exclude_long_fragments` as applied, whether given or taken from the reference; `short_fragment_track` a research option, `FALSE` by default) |
 | `r_version`, `run_time` | R version string; run time in ISO 8601 with offset |
 
 ## `<sample>.jumble.csv`: bins
