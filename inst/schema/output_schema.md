@@ -60,7 +60,7 @@ One row per bin of the reference's bin definition (target and background bins), 
 | `gc` | GC fraction of the bin |
 | `count`, `count_short` | fragment-midpoint counts, all (|TLEN| ≤ 1000) and short (≤ 150) |
 | `band` | cytoband (annotation; empty without) |
-| `backbone_weight` | weight of the bin in the backbone-median centring and in the joint reference fit: 25 / n for a gene of n > 25 bins, 0 on X and Y, else 1 (`docs/METHODS.md` 4.2, 4.5) |
+| `backbone_weight` | weight of the bin in the backbone-median centring, in the joint reference fit and in the quality measures: 25 / n for a gene of n > 25 bins, 0 on X and Y, else 1 (`docs/METHODS.md` 4.2, 4.5, 8.2, 8.4) |
 | `refmedian`, `refmedian_short` | reference median log ratio of the bin, all and short fragments (`_short` columns `NA` unless `short_fragment_track = TRUE`, a research option) |
 | `rawLR`, `rawLR_short` | log2 count centred on the sample's backbone median, the input of the joint reference fit (no GC or reference correction applied) |
 | `log2`, `log2_short` | normalised log2 ratio, all and short fragments; `NA` for bins excluded by the reference |

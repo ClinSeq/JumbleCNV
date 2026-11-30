@@ -120,6 +120,8 @@ Each sample's log2 values are centered by subtracting the **weighted median** of
 
 This ensures that a gene covered by 200 bins contributes the same total weight as a gene covered by 25 bins, preventing large genes from biasing the median.
 
+The same weights are used in three places. The centring above uses them as the weights of the median. The joint fit (4.5) uses them as case weights and is trained on the bins with a weight above 0; its correction is then applied to every bin, X and Y included. Of the quality measures, GC bias (8.2) is computed on the bins with a weight above 0, each counted equally, and dropout (8.4) is the weighted share of bins. X and Y bins weigh 0 because their level depends on the sample's sex; the steps specific to them are in 4.3 and 4.6.
+
 ### 4.3 Sex Chromosome Correction (reference samples)
 
 Sex chromosome correction is applied independently for X and Y:
@@ -184,13 +186,13 @@ noisier, so a variance floor alone would keep every component there. Two reasons
 grows with the square of the basis width over up to 200 iterations,
 and each further component is another direction in which a real copy-number change can be absorbed by the fit.
 
-**Solver.** Iteratively reweighted least squares from the ordinary least-squares start, with weights 1/max(|r|, 10⁻⁴) on the residuals and on their first differences, until the objective stops decreasing (relative change below 10⁻⁹, at most 200 iterations); deterministic (`fit_l1_tv()`). The `"rlm"` option fits the same basis by Huber regression on the backbone bins with the backbone weights as case weights (`R/robust_lm.R`).
+**Solver.** Iteratively reweighted least squares, starting from the weighted least-squares solution with the weights of the objective (wᵢ on the residuals, λ·min(wᵢ, wᵢ₊₁) on their first differences), then with these weights divided by max(|r|, 10⁻⁴), until the objective stops decreasing (relative change below 10⁻⁹, at most 200 iterations); deterministic (`fit_l1_tv()`). The `"rlm"` option fits the same basis by Huber regression on the backbone bins with the backbone weights as case weights (`R/robust_lm.R`).
 
 **Evaluation** (synthetic fixtures, `tests/testthat/test-gc-order.R`). A strong non-linear GC curve multiplied into a tumour's counts changes its profile by less than 0.05 at the 99th percentile of bins, and a planted single-copy loss over 400 bins reads within 0.15 of −1 while the median of the other bins stays within 0.05 of 0.
 
 ### 4.6 X Chromosome Panel Correction
 
-For targeted sequencing panels, an additional X chromosome correction compensates for systematic differences between on-target and off-target (background) bins on chrX. The correction computes the median difference between background and target log2 values in 1 Mb windows, smooths with a running median (k=11), and applies the median offset to target bins.
+For targeted sequencing panels, an additional X chromosome correction compensates for systematic differences between on-target and off-target (background) bins on chrX. On chrX, the median log2 of the background bins and the median log2 of the untiled target bins are taken per 1 Mb window. Each series of window medians is smoothed by a running median (k = 11). The median over windows of the difference, background minus target, is added to every X target bin, tiled ones included. Whole-genome data is not corrected.
 
 ### 4.7 Value Clamping
 
