@@ -141,7 +141,7 @@ CSV, one row; the 21 columns are documented in `docs/QC_METRICS.md` and defined 
 `sample` and the input base names. Measurements, in linear fraction units: `median_target_count`, `noise`,
 `noise_expected` (the Poisson floor at the sample's depths), `noise_residual` (the noise beyond it), `gc_bias_raw`
 and `gc_bias_residual` (the spread of a GC curve before and after correction), `waviness` (slow wander within
-genes), `dropout_fraction` (backbone-weighted share of target bins far below the reference's expectation),
+genes), `dropout_fraction` (backbone-weighted share of autosomal target bins far below the reference's expectation),
 `fitted_components` (reference components the joint fit admitted). Provenance: `tumour_fraction` and `tumour_fraction_source` (an externally supplied tumour DNA
 fraction and `"external"`, else `NA`), `snp_mode` (`tumour_only`, `tumour_normal`),
 `snp_input` (as in the manifest), `allele_overdispersion` (how many times more than binomial read sampling the

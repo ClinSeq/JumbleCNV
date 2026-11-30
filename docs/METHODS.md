@@ -446,10 +446,10 @@ is flat. Megabase-scale waviness shows in the profile plot, not in this number.
 
 ### 8.4 Dropout
 
-`dropout_fraction` is the backbone-weighted share of target bins whose count is below half of what the reference
-expects for that bin (raw log ratio to the reference median below -1). The reference already knows which bins are
-always shallow, so a bin counts only when this sample lost coverage where the assay normally has it. Real homozygous
-deletions are a negligible share of bins.
+`dropout_fraction` is the backbone-weighted share of autosomal target bins whose count is below half of what the
+reference expects for that bin (raw log ratio to the reference median below -1). The reference already knows which
+bins are always shallow, so a bin counts only when this sample lost coverage where the assay normally has it. Real
+homozygous deletions are a negligible share of bins.
 
 ### 8.4a Fitted Components
 

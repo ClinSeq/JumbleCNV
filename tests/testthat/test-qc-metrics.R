@@ -116,6 +116,10 @@ test_that("dropout is the backbone-weighted share of bins far below the referenc
   # the weights count: halve the weight of the dropped genes and the share halves
   tg[gene %in% c("G1", "G2"), backbone_weight := 0.5]
   expect_equal(compute_qc_metrics(tg, "b", "r")$dropout_fraction, 1 / 11, tolerance = 0.02)
+  # bins of weight 0 (the sex chromosomes) are left out, however far below the reference they are
+  low_x <- synthetic_targets(x_level = -1.5, y_level = -3)
+  expect_identical(compute_qc_metrics(low_x, "b", "r")$dropout_fraction,
+                   compute_qc_metrics(synthetic_targets(), "b", "r")$dropout_fraction)
 })
 
 test_that("the fitted component count is carried from the fit to the table", {

@@ -139,18 +139,17 @@ compute_waviness <- function(target_bins) {
 
 #' Dropout: Target Bins Far Below the Reference's Expectation
 #'
-#' The backbone-weighted share of target bins whose count is below half of what the reference expects for that bin
-#' (raw log ratio to the reference median below -1). The reference already knows which bins are always shallow, so a
-#' bin counts only when this sample lost coverage where the assay normally has it. Real homozygous deletions are a
-#' negligible share of bins.
+#' The backbone-weighted share of autosomal target bins whose count is below half of what the reference expects for
+#' that bin (raw log ratio to the reference median below -1). Bins of weight 0, those on the sex chromosomes, are left
+#' out. The reference already knows which bins are always shallow, so a bin counts only when this sample lost coverage
+#' where the assay normally has it. Real homozygous deletions are a negligible share of bins.
 #' @return The weighted share, or `NA` with fewer than ten usable bins.
 #' @noRd
 compute_dropout_fraction <- function(target_bins) {
   if (!all(c("rawLR", "refmedian") %in% names(target_bins))) return(NA_real_)
   lr <- target_bins$rawLR - target_bins$refmedian
   w <- if ("backbone_weight" %in% names(target_bins)) target_bins$backbone_weight else rep(1, nrow(target_bins))
-  w[!is.finite(w) | w <= 0] <- 1
-  ok <- is.finite(lr)
+  ok <- is.finite(lr) & is.finite(w) & w > 0
   if (sum(ok) < 10) return(NA_real_)
   round(sum(w[ok] * (lr[ok] < -1)) / sum(w[ok]), 4)
 }
