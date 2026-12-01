@@ -347,7 +347,7 @@ the outcome of any treatment.
 per donor; breast, ovary, pancreas, prostate), excluding microsatellite-unstable samples, for which the independent
 classification returns no determination. The training data include samples with a biallelic CDK12 driver and
 tandem-duplicator samples. The bundled model was fitted on all eligible samples.
-Data statement: All underlying data used in this study that falls under access control is available from Hartwig Medical Database (https://doi.org/10.83228/hmdb-hg38) approved by the independent data access board of Hartwig Medical Foundation and shared under DAR-523. The clinical and genomic data stored in the Hartwig Medical Database are collected with consent for research and data linkage with the Netherlands Cancer Registry (NCR). The coefficients are in `R/hrd_model.R`; they are the model, and they are versioned with the package.
+Data statement: All underlying data used to fit the JumbleHRD model that falls under access control is available from Hartwig Medical Database (https://doi.org/10.83228/hmdb-hg38) approved by the independent data access board of Hartwig Medical Foundation and shared under DAR-523. The clinical and genomic data stored in the Hartwig Medical Database are collected with consent for research and data linkage with the Netherlands Cancer Registry (NCR). The coefficients are in `R/hrd_model.R`; they are the model, and they are versioned with the package.
 
 **Two floors on the tumour DNA fraction.** Below **0.05** no score is given at all (`NA`): the areas carry too
 little signal to support one. Between 0.05 and **0.10** a score is
