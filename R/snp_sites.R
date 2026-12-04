@@ -22,7 +22,7 @@ SNP_HOM_SPREAD_MIN_SITES <- 50L
 #' Adds `site_class` (`het`, `hom_alt`, `other`) to a SNP table and records the mode as attribute `snp_mode`
 #' (`tumour_normal`, `tumour_only`) and the kind of input as `snp_input`.
 #'
-#' **Tumour-normal** (`normal_AD`, `normal_RD` present): the normal's genotype (`normal_GT`) decides; without a
+#' **Tumour-normal** (`normal_AD`, `normal_RD` present, with depths or genotypes for the normal): the normal's genotype (`normal_GT`) decides; without a
 #' genotype, the normal's allele ratio (0.2 to 0.8 heterozygous, 0.9 and above homozygous alternate, at depth 15).
 #' `snp_input` is `normal_genotyped`.
 #'
@@ -38,14 +38,16 @@ SNP_HOM_SPREAD_MIN_SITES <- 50L
 #'
 #' @param snp_table SNP table with `allele_ratio`, `DP`, `AD`, `RD`; optionally `normal_AD`, `normal_RD`,
 #'   `normal_GT`.
-#' @param mode `"auto"` (tumour-normal when normal depths are present), `"tumour_only"` or `"tumour_normal"`.
+#' @param mode `"auto"` (tumour-normal when the normal has depths or genotypes), `"tumour_only"` or `"tumour_normal"`.
 #' @return The table with `site_class`; attributes `snp_mode`, `snp_input`, `hom_band` (the band applied, `NA` when
 #'   none).
 #' @noRd
 classify_snp_sites <- function(snp_table, mode = c("auto", "tumour_only", "tumour_normal")) {
   mode <- match.arg(mode)
   s <- data.table::as.data.table(snp_table)
-  has_normal <- all(c("normal_AD", "normal_RD") %in% names(s)) && any(!is.na(s$normal_AD))
+  normal_gt_usable <- "normal_GT" %in% names(s) &&
+    any(gsub("|", "/", as.character(s$normal_GT), fixed = TRUE) %in% c("0/0", "0/1", "1/0", "1/1"))
+  has_normal <- all(c("normal_AD", "normal_RD") %in% names(s)) && (any(!is.na(s$normal_AD)) || normal_gt_usable)
   if (mode == "auto") mode <- if (has_normal) "tumour_normal" else "tumour_only"
   if (mode == "tumour_normal" && !has_normal) stop("tumour-normal mode needs normal_AD and normal_RD", call. = FALSE)
   s[, site_class := "other"]

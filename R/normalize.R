@@ -70,6 +70,11 @@ filter_bins_by_coverage <- function(targets) {
     bin_medians <- subset[, .(m = median(count, na.rm = TRUE)), by = bin]
     group_median <- median(bin_medians$m, na.rm = TRUE)
     if (!is.finite(group_median)) next
+    if (group_median <= 0) {
+      message(sprintf("Coverage filter: the median count of the %s bins is zero; none of them is used.",
+                      if (is_target_value) "target" else "background"))
+      next
+    }
 
     # Low coverage threshold (10% of within-group median - removes noisy bins)
     threshold_low <- group_median * 0.10
@@ -760,6 +765,9 @@ compute_reference_pca <- function(reference, exclude_long_fragments = FALSE, sho
 normalize_sample <- function(targets, reference_pca, correction = "optim") {
   # 1. Filter and prepare targets
   targets <- targets[bin %in% reference_pca$valid_bins]
+  if (nrow(targets) == 0) {
+    stop("No bin passed the coverage filter of the reference samples; no depth profile can be measured.", call. = FALSE)
+  }
   targets <- merge(targets, reference_pca$bins_meta, by = "bin", all.x = TRUE)
 
   # The short-fragment track only when the reference was built with it (research option, off by default);

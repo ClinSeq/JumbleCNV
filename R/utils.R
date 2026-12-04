@@ -117,6 +117,23 @@ clean_chrom_names <- function(x) {
   stringr::str_remove(x, "^chr")
 }
 
+#' Subset the per-bin count vectors of a counts object
+#'
+#' Applies one index to every vector parallel to the bins (`count`, `count_short`, `count_medium`, `count_all`) and,
+#' when `ranges = TRUE`, to the bins themselves.
+#' @param counts Counts object.
+#' @param idx Logical or integer index into the bins.
+#' @param ranges Whether to subset `counts$ranges` too.
+#' @return The counts object.
+#' @noRd
+subset_count_vectors <- function(counts, idx, ranges = FALSE) {
+  for (f in c("count", "count_short", "count_medium", "count_all")) {
+    if (!is.null(counts[[f]])) counts[[f]] <- counts[[f]][idx]
+  }
+  if (ranges) counts$ranges <- counts$ranges[idx]
+  counts
+}
+
 #' Sanitize Legacy Counts Object
 #'
 #' Removes phantom background bins: spurious 1 Mb bins that span target regions.
@@ -151,9 +168,7 @@ sanitize_legacy_counts <- function(counts) {
       sum(!dup_mask)
     ))
     gr <- gr[dup_mask]
-    if (!is.null(counts$count))        counts$count        <- counts$count[dup_mask]
-    if (!is.null(counts$count_short))  counts$count_short  <- counts$count_short[dup_mask]
-    if (!is.null(counts$count_medium)) counts$count_medium <- counts$count_medium[dup_mask]
+    counts <- subset_count_vectors(counts, dup_mask)
   }
 
   # ---- Step 2: detect and remove phantom grid -------------------------------
@@ -206,9 +221,7 @@ sanitize_legacy_counts <- function(counts) {
     ))
     keep <- seq_along(gr)[-phantom_global]
     gr   <- gr[keep]
-    if (!is.null(counts$count))        counts$count        <- counts$count[keep]
-    if (!is.null(counts$count_short))  counts$count_short  <- counts$count_short[keep]
-    if (!is.null(counts$count_medium)) counts$count_medium <- counts$count_medium[keep]
+    counts <- subset_count_vectors(counts, keep)
   }
 
   counts$ranges <- gr

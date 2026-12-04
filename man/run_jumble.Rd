@@ -36,11 +36,15 @@ run_jumble(
 \item{snp_vcf}{Optional path to a VCF file with SNPs: a tumour VCF, or the germline VCF with the tumour genotyped
 at its sites, together with \code{normal_sample}.}
 
-\item{somatic_vcf}{Optional path to a VCF file with somatic variants.}
+\item{somatic_vcf}{Optional path to a VCF file with somatic variants. The tumour's column is the one the
+\code{##tumor_sample} header line names, else a column named \code{TUMOR}, else the only column, else the one
+matching the input's base name as for \code{snp_vcf}; otherwise the run stops. Records with more than one
+alternative allele are not used.}
 
 \item{cores}{Number of cores (unused).}
 
-\item{genome}{Genome version.}
+\item{genome}{Genome build of the reference ("hg19" or "hg38"). The run stops if it differs from the build the
+reference records; for a reference that records none, it is the build used.}
 
 \item{correction}{String indicating the method: "optim" (L1+TV, default) or "rlm" (Robust LM).}
 
@@ -59,8 +63,9 @@ classified from the normal (tumour-normal mode).}
 
 \item{vcf_sample}{Optional exact name of the tumour's column in \code{snp_vcf}. Without it the tumour column is the
 only column; with \code{normal_sample} and two columns, the other one; otherwise the column matching the input's
-base name (extension removed) exactly, else by substring, else the first column with a warning. The column used is recorded in the
-manifest (\code{snp_vcf_sample}).}
+base name (extension removed) exactly, else by substring, else the column whose name the base name contains;
+when none or more than one column matches, or a named column is not in the VCF, the run stops. The column used
+is recorded in the manifest (\code{snp_vcf_sample}).}
 
 \item{exclude_long_fragments}{If \code{TRUE}, the count of fragments of up to 300 bp (\code{count_medium}) is
 the depth signal for the query and the reference samples, in place of the count of fragments up to 1,000 bp.

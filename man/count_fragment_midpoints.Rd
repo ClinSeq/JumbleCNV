@@ -10,7 +10,7 @@ count_fragment_midpoints(
   tlen_windows = list(count = c(0, 1000), count_short = c(0, 150), count_medium = c(0,
     300)),
   mapq = 20,
-  flag_mask = 2816,
+  flag_mask = NULL,
   yield_size = 1e+06,
   count_source = c("fragment_midpoint_inward", "fragment_midpoint")
 )
@@ -21,11 +21,13 @@ count_fragment_midpoints(
 \item{ranges}{\code{GRanges} of bins; counts are returned in this order. Every sequence name must be present in the BAM
 header.}
 
-\item{tlen_windows}{Named list of \code{c(lo, hi)} template-length windows (inclusive).}
+\item{tlen_windows}{List of \code{c(lo, hi)} template-length windows (inclusive) with unique, non-empty names; each
+bound finite, \code{lo <= hi}.}
 
 \item{mapq}{Minimum mapping quality of the first-in-pair record.}
 
-\item{flag_mask}{Flag bits that, all set together, exclude a record (\code{"fragment_midpoint"} only).}
+\item{flag_mask}{Flag bits that, all set together, exclude a record (\code{"fragment_midpoint"} only; \code{NULL} gives
+2816).}
 
 \item{yield_size}{Records read per chunk.}
 
@@ -45,7 +47,7 @@ stand for a fragment depends on \code{count_source}:
 \item \code{"fragment_midpoint_inward"}: a first-in-pair record (bit 64) that is not secondary or supplementary, whose read
 and mate are mapped to the same chromosome, on opposite strands and facing each other (a forward-strand record
 with positive \code{tlen}, a reverse-strand record with negative \code{tlen}). The aligner's proper-pair bit is not read
-and \code{flag_mask} is not applied.
+and no flag mask is applied; a \code{flag_mask} given gives a warning.
 \item \code{"fragment_midpoint"}: a record whose flag has both the proper-pair bit (2) and the first-in-pair bit (64). It
 is dropped when all bits of \code{flag_mask} are set in its flag (a mask of 2816 therefore drops a record only when
 it is at once secondary, QC-failed and supplementary).

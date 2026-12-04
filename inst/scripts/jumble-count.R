@@ -88,7 +88,7 @@ if (!is.null(opt$bam)) {
     if (opt$cores > 1) {
         suppressPackageStartupMessages(library(parallel))
 
-        mclapply(bam_files, function(bam_file) {
+        results <- mclapply(bam_files, function(bam_file) {
             cat("Processing:", bam_file, "\n")
 
             counts <- generate_counts(
@@ -102,8 +102,14 @@ if (!is.null(opt$bam)) {
             saveRDS(counts, output_file)
             cat("Saved:", output_file, "\n")
 
-            invisible(NULL)
+            TRUE
         }, mc.cores = opt$cores)
+        failed <- bam_files[!vapply(results, isTRUE, logical(1))]
+        if (length(failed) > 0) {
+            message("Counting failed for ", length(failed), " of ", length(bam_files), " BAM files: ",
+                    paste(basename(failed), collapse = ", "))
+            quit(status = 1)
+        }
     } else {
         # Sequential processing
         for (bam_file in bam_files) {

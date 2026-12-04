@@ -1,7 +1,33 @@
+#' Column of a VCF matching a sample name
+#'
+#' The column whose name equals the sample name, else the one whose name contains it, else the one whose name it
+#' contains. The first of these three levels with any match decides; more than one match there is no match.
+#'
+#' @param vcf_names Column names of the VCF.
+#' @param sample_name The sample name, or `NULL`.
+#' @return A list: `ix` (the column's index, `NA` when none), `how` (the level matched) and `why` (why none).
+#' @noRd
+sample_column_index <- function(vcf_names, sample_name) {
+  if (is.null(sample_name) || is.na(sample_name) || !nzchar(sample_name)) {
+    return(list(ix = NA_integer_, why = "no sample name to match"))
+  }
+  levels <- list(exactly = vcf_names == sample_name,
+                 `by substring` = grepl(sample_name, vcf_names, fixed = TRUE),
+                 `by reverse substring` = vapply(vcf_names, function(vn) grepl(vn, sample_name, fixed = TRUE), logical(1)))
+  for (lv in names(levels)) {
+    hit <- which(levels[[lv]])
+    if (length(hit) == 1) return(list(ix = hit, how = lv))
+    if (length(hit) > 1) {
+      return(list(ix = NA_integer_, why = sprintf("%d columns match the sample name '%s' %s", length(hit), sample_name, lv)))
+    }
+  }
+  list(ix = NA_integer_, why = sprintf("no column matches the sample name '%s'", sample_name))
+}
+
 #' Match and Subset VCF by Sample Name
 #'
-#' Selects the sample column of a multi-sample VCF: the column whose name equals the sample name, else the first
-#' whose name contains it, else the first whose name it contains, else the first column with a warning.
+#' Selects the tumour's column of a multi-sample VCF by `sample_column_index()`, and stops when no single column
+#' matches.
 #'
 #' @param vcf A VCF object.
 #' @param sample_name Optional string representing the sample name to find.
@@ -9,41 +35,19 @@
 #' @noRd
 match_vcf_sample <- function(vcf, sample_name = NULL) {
   vcf_names <- colnames(vcf)
-  
-  if (length(vcf_names) <= 1) {
-    return(vcf)
+  if (length(vcf_names) <= 1) return(vcf)
+  m <- sample_column_index(vcf_names, sample_name)
+  if (is.na(m$ix)) {
+    stop("The SNP VCF has ", length(vcf_names), " sample columns and the tumour's cannot be chosen: ", m$why,
+         ". Name the tumour's column with vcf_sample, and the matched normal's with normal_sample.", call. = FALSE)
   }
-  
-  ix <- 1 # Default to the first column
-  
-  if (!is.null(sample_name)) {
-    exact_match <- which(vcf_names == sample_name)
-    fuzzy_match <- which(grepl(sample_name, vcf_names, fixed = TRUE))
-    fuzzy_match_rev <- which(vapply(vcf_names, function(vn) grepl(vn, sample_name, fixed = TRUE), logical(1)))
-    
-    if (length(exact_match) == 1) {
-      ix <- exact_match
-      message("Matched VCF sample column '", vcf_names[ix], "' to sample '", sample_name, "'")
-    } else if (length(fuzzy_match) >= 1) {
-      ix <- fuzzy_match[1]
-      message("Fuzzy matched VCF sample column '", vcf_names[ix], "' to sample '", sample_name, "'")
-    } else if (length(fuzzy_match_rev) >= 1) {
-      ix <- fuzzy_match_rev[1]
-      message("Reverse fuzzy matched VCF sample column '", vcf_names[ix], "' to sample '", sample_name, "'")
-    } else {
-      warning("Could not match sample name '", sample_name, "' to any VCF column. Using first column: ", vcf_names[1],
-              "; name the tumour column with vcf_sample")
-    }
-  } else {
-    warning("Multiple samples in VCF but no sample_name provided. Using first column: ", vcf_names[1])
-  }
-  
-  return(vcf[, ix])
+  message("Matched VCF sample column '", vcf_names[m$ix], "' to sample '", sample_name, "' ", m$how)
+  vcf[, m$ix]
 }
 
 #' Extract and Filter SNP Table from VCF
 #'
-#' Filters a VCF for biallelic SNPs and constructs a data.table containing allele depths, calculating allele
+#' Filters a VCF for biallelic single-base substitutions and constructs a data.table containing allele depths, calculating allele
 #' ratios. The first sample column is the tumour. A second column, when present, is the matched normal:
 #' its depths and genotype are carried as `normal_RD`, `normal_AD`, `normal_DP`, `normal_GT`. A
 #' population allele frequency is carried as `population_af` when the VCF holds one (`POPAF` of Mutect2, stored as
@@ -65,6 +69,9 @@ extract_snp_table <- function(vcf) {
   ad_first <- if (is.matrix(ad_first)) ad_first[, 1] else ad_first
   ad_len <- elementNROWS(ad_first)
   vcf <- vcf[n_alt == 1 & ad_len == 2]
+  # SNP evidence is single-base substitutions only: A, C, G or T in both alleles
+  snv <- grepl("^[ACGT]$", as.character(ref(vcf))) & grepl("^[ACGT]$", as.character(unlist(alt(vcf))))
+  vcf <- vcf[snv]
   
   sample_colname <- colnames(vcf)
   g <- geno(vcf)
@@ -87,11 +94,8 @@ extract_snp_table <- function(vcf) {
   snp_table$alt_allele <- as.character(unlist(alt(vcf)))
   snp_table$n_alt_alleles <- 1 
   
-  # 4. Standardize SNP types
-  snp_table[!str_detect(ref_allele, "^[ACGT]$"), ref_allele := "other"]
-  snp_table[!str_detect(alt_allele, "^[ACGT]$"), alt_allele := "other"]
+  # 4. Substitution type
   snp_table[, type := paste0(ref_allele, ">", alt_allele)]
-  snp_table[str_length(ref_allele) != 1 | str_length(alt_allele) != 1, type := "other"]
   
   # 5. Get read counts and calculate ratios (first column: tumour)
   ad_list <- g$AD[, 1]
@@ -228,10 +232,10 @@ map_snps_to_bins <- function(snp_table, targets) {
 #'   tumour genotyped at its sites); when given, the normal's
 #'   depths and genotype are carried along and the SNP evidence is in tumour-normal mode.
 #' @param vcf_sample Optional exact name of the tumour's column. Without it the tumour column is the only column; or,
-#'   with \code{normal_sample} and two columns, the other one; or the column matched to \code{sample_name}; or, failing
-#'   all of these, the first column with a warning.
-#' @return A data.table containing processed SNP information, or NULL if processing fails. Attribute
-#'   \code{vcf_sample} names the column used for the tumour.
+#'   with \code{normal_sample} and two columns, the other one; or the single column matched to \code{sample_name}.
+#'   Otherwise, and when a named column is not in the VCF, processing stops.
+#' @return A data.table containing processed SNP information, or NULL if the VCF cannot be read or processed.
+#'   Attribute \code{vcf_sample} names the column used for the tumour.
 #' @importFrom VariantAnnotation readVcf
 #' @importFrom stringr str_detect
 #' @noRd
@@ -247,32 +251,36 @@ process_snps <- function(vcf_file, targets, sample_name = NULL, normal_sample = 
   }
   
   message("Processing SNPs from VCF: ", vcf_file)
-  
-  # 2. Execution block with error handling
+
+  # 2. Read
+  vcf <- tryCatch(readVcf(vcf_file), error = function(e) {
+    warning("Failed to read SNP VCF: ", conditionMessage(e))
+    NULL
+  })
+  if (is.null(vcf)) return(NULL)
+
+  # 3. The tumour column, and the normal column when named: a column that cannot be found stops the run
+  cols <- colnames(vcf)
+  if (!is.null(normal_sample) && sum(cols == normal_sample) != 1) {
+    stop("normal_sample '", normal_sample, "' is not a column of the SNP VCF", call. = FALSE)
+  }
+  tumour_col <- if (!is.null(vcf_sample)) {
+    if (sum(cols == vcf_sample) != 1) stop("vcf_sample '", vcf_sample, "' is not a column of the SNP VCF", call. = FALSE)
+    vcf_sample
+  } else if (length(cols) == 2 && !is.null(normal_sample)) {
+    setdiff(cols, normal_sample)
+  } else {
+    colnames(match_vcf_sample(vcf, sample_name))
+  }
+  if (!is.null(normal_sample)) {
+    if (tumour_col == normal_sample) stop("the tumour and normal columns of the SNP VCF are the same", call. = FALSE)
+    vcf <- vcf[, c(tumour_col, normal_sample)]
+  } else {
+    vcf <- vcf[, tumour_col]
+  }
+
+  # 4. Extract and map, with error handling
   tryCatch({
-    # Read VCF
-    vcf <- readVcf(vcf_file)
-    
-    # Subset to the tumour column, and the normal column when named
-    cols <- colnames(vcf)
-    if (!is.null(normal_sample) && sum(cols == normal_sample) != 1) {
-      stop("normal_sample '", normal_sample, "' is not a column of the VCF")
-    }
-    tumour_col <- if (!is.null(vcf_sample)) {
-      if (sum(cols == vcf_sample) != 1) stop("vcf_sample '", vcf_sample, "' is not a column of the VCF")
-      vcf_sample
-    } else if (length(cols) == 2 && !is.null(normal_sample)) {
-      setdiff(cols, normal_sample)
-    } else {
-      colnames(match_vcf_sample(vcf, sample_name))
-    }
-    if (!is.null(normal_sample)) {
-      if (tumour_col == normal_sample) stop("the tumour and normal columns are the same")
-      vcf <- vcf[, c(tumour_col, normal_sample)]
-    } else {
-      vcf <- vcf[, tumour_col]
-    }
-    
     # Extract, filter, and format SNPs
     snp_table <- extract_snp_table(vcf)
     

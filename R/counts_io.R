@@ -87,16 +87,28 @@ check_counts <- function(x, reference = NULL) {
   required <- c("ranges", "count", "count_short")
   optional <- c("count_medium", "count_all", "flag", "genome", "bed", "target_bed_file", "input_bam_file",
                 "chromlength", "date_count", "count_source", "counts_schema_version")
-  present <- intersect(c(required, optional), names(counts))
-  missing_required <- setdiff(required, names(counts))
+  present <- intersect(c(required, optional), names(counts)[!vapply(counts, is.null, logical(1))])
+  missing_required <- required[vapply(required, function(f) is.null(counts[[f]]), logical(1))]
 
   issues <- character(); repairs <- character()
   if (length(missing_required)) issues <- c(issues, paste("missing required field(s):", paste(missing_required, collapse = ", ")))
+  if (!is.null(counts$ranges) && !inherits(counts$ranges, "GRanges")) {
+    issues <- c(issues, "ranges is not a GRanges")
+    counts$ranges <- NULL
+  }
 
   n_bins <- if (!is.null(counts$ranges)) length(counts$ranges) else NA_integer_
+  if (!is.na(n_bins) && n_bins == 0) issues <- c(issues, "no bins")
   for (f in c("count", "count_short", "count_medium", "count_all")) {
-    if (!is.null(counts[[f]]) && !is.na(n_bins) && length(counts[[f]]) != n_bins)
-      issues <- c(issues, sprintf("%s has %d values for %d bins", f, length(counts[[f]]), n_bins))
+    v <- counts[[f]]
+    if (is.null(v)) next
+    if (!is.na(n_bins) && length(v) != n_bins) issues <- c(issues, sprintf("%s has %d values for %d bins", f, length(v), n_bins))
+    if (!is.numeric(v)) {
+      issues <- c(issues, sprintf("%s is not numeric", f))
+    } else {
+      if (anyNA(v)) issues <- c(issues, sprintf("%s has %d missing value(s)", f, sum(is.na(v))))
+      if (any(v < 0, na.rm = TRUE)) issues <- c(issues, sprintf("%s has %d negative value(s)", f, sum(v < 0, na.rm = TRUE)))
+    }
   }
 
   schema <- if (!is.null(counts$counts_schema_version)) as.character(counts$counts_schema_version) else "legacy"
@@ -221,6 +233,8 @@ read_counts <- function(x, reference = NULL, quiet = FALSE) {
 #' @export
 write_counts_tsv <- function(counts, path) {
   if (is.null(counts$ranges) || is.null(counts$count)) stop("counts needs ranges and count.", call. = FALSE)
+  chk <- check_counts(counts)
+  if (!chk$usable) stop("Counts cannot be written: ", paste(chk$issues, collapse = "; "), call. = FALSE)
   hdr <- c(
     "#jumble_counts_tsv=1",
     paste0("#counts_schema_version=", if (is.null(counts$counts_schema_version)) COUNTS_SCHEMA_VERSION else counts$counts_schema_version),

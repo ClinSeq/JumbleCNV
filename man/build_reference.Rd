@@ -21,8 +21,9 @@ build_reference(
 \item{annotation_source}{Source of annotation. Use "biomart" to fetch annotation from Ensembl, or provide a path
 to an RDS file containing local annotation tables.}
 
-\item{genome}{Genome version ("hg19" or "hg38"). If NULL, detected from
-count files.}
+\item{genome}{Genome build ("hg19" or "hg38"). If NULL, the build the count files name, which must be one. A
+build given here must agree with the one they name. The chromosome lengths the count files carry must be the
+build's.}
 
 \item{output_file}{Path to save the output RDS file. If NULL, defaults to '\if{html}{\out{<target BED name>}}.reference.RDS', or 'jumble.reference.RDS' without a target BED.}
 

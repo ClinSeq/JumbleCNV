@@ -61,11 +61,10 @@ test_that("process_snps carries the normal's column and reads POPAF and CSQ freq
   cl <- classify_snp_sites(t2)
   expect_identical(attr(cl, "snp_mode"), "tumour_normal")
   expect_identical(cl$site_class, c("het", "hom_alt", "het"))
-  expect_warning(bad <- suppressMessages(process_snps(f2, targets, sample_name = "TUM", normal_sample = "NOSUCH")), "not a column")
-  expect_null(bad)
+  expect_error(suppressMessages(process_snps(f2, targets, sample_name = "TUM", normal_sample = "NOSUCH")), "not a column")
 })
 
-test_that("the tumour column is chosen by name, by elimination against the normal, or explicitly, and recorded", {
+test_that("the tumour column is chosen by elimination against the normal or explicitly, and recorded; otherwise the run stops", {
   targets <- data.table::data.table(chromosome = "1", start = c(1000L, 2000L), end = c(1199L, 2199L), bin = 1:2, is_target = TRUE)
   # normal first, names unrelated to the input's name
   f <- tempfile(fileext = ".vcf")
@@ -78,10 +77,11 @@ test_that("the tumour column is chosen by name, by elimination against the norma
   explicit <- suppressMessages(process_snps(f, targets, sample_name = "unrelated", vcf_sample = "PAIR-T-1"))
   expect_identical(attr(explicit, "vcf_sample"), "PAIR-T-1")
   expect_identical(explicit$AD, c(30L, 80L))
-  expect_warning(fallback <- suppressMessages(process_snps(f, targets, sample_name = "unrelated")), "vcf_sample")
-  expect_identical(attr(fallback, "vcf_sample"), "PAIR-N-1")
-  expect_warning(none <- suppressMessages(process_snps(f, targets, vcf_sample = "NOSUCH")), "not a column")
-  expect_null(none)
+  # no column matches the input's name, or both do: the normal's allele depths are never taken for the tumour's
+  expect_error(suppressMessages(process_snps(f, targets, sample_name = "unrelated")), "no column matches.*vcf_sample")
+  expect_error(suppressMessages(process_snps(f, targets, sample_name = "PAIR")), "2 columns match.*vcf_sample")
+  expect_identical(attr(suppressMessages(process_snps(f, targets, sample_name = "PAIR-T")), "vcf_sample"), "PAIR-T-1")
+  expect_error(suppressMessages(process_snps(f, targets, vcf_sample = "NOSUCH")), "not a column")
   # a bgzipped file named .vcf.bgz is read
   bgz <- Rsamtools::bgzip(f, dest = paste0(tempfile(), ".vcf.bgz"))
   expect_identical(attr(suppressMessages(process_snps(bgz, targets, vcf_sample = "PAIR-T-1")), "vcf_sample"), "PAIR-T-1")

@@ -104,7 +104,7 @@ Rscript jumble-run.R -r reference.RDS -b sample.bam -v germline.vcf.gz -s somati
 - `-s, --somatic FILE`: Somatic VCF file for mutation overlay on plots (optional)
 - `-o, --output DIR`: Output directory [default: current directory]
 - `-m, --model FILE`: Model for the `hrd` slot, applied to the copy-number features (optional; applied beside the bundled JumbleHRD model)
-- `-a, --alpha N`: Accepted but not applied: segmentation uses α = 0.01 for panels and 10⁻⁵ for WGS (`docs/METHODS.md` 5.1)
+- `-a, --alpha N`: Accepted but not applied, with a warning: segmentation uses α = 0.01 for panels and 10⁻⁵ for WGS (`docs/METHODS.md` 5.1)
 - `-c, --correction METHOD`: `optim` (joint L1 + total-variation fit, default) or `rlm` (Huber regression)
 - `--vcf-sample NAME`: Exact name of the tumour's column in the SNP VCF (optional)
 - `--exclude-long-fragments`: Use fragments ≤300 bp as the depth signal; without it the reference's own setting applies

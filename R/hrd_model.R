@@ -121,9 +121,11 @@ jumble_hrd_features <- function(variability, fraction, cancer_type) {
 #' (see \code{\link{jumble_hrd_model}}); it is read at the sample's fraction and cancer type.
 #'
 #' @param variability One-row table from \code{compute_cn_variability()}.
-#' @param fractions Assumed tumour DNA fractions (default: 0.01 to 1.00 by 0.01, as the copy-number feature table).
+#' @param fractions Assumed tumour DNA fractions, at least one, each in (0, 1] (default: 0.01 to 1.00 by 0.01, as the
+#'   copy-number feature table).
 #' @param model Model container for slot \code{hrd} (default: the bundled \code{\link{jumble_hrd_model}}).
-#' @return A data.table with \code{fraction} and one column per cancer type.
+#' @return A data.table with \code{fraction}, one column per cancer type (\code{NA} below a fraction of 0.05) and
+#'   \code{calibrated} (\code{FALSE} below a fraction of 0.10).
 #' @examples
 #' v <- data.table::data.table(var_gain = 120, var_loss = 90, var_focal_gain = 20, var_focal_loss = 15)
 #' compute_jumble_hrd(v, fractions = c(0.3, 0.6))
@@ -134,7 +136,11 @@ compute_jumble_hrd <- function(variability, fractions = seq(0.01, 1.00, by = 0.0
   if (length(missing_cols)) {
     stop("variability lacks column(s): ", paste(missing_cols, collapse = ", "), call. = FALSE)
   }
+  if (nrow(variability) != 1) stop("variability must have one row; it has ", nrow(variability), call. = FALSE)
   fractions <- as.numeric(fractions)
+  if (length(fractions) == 0 || any(!is.finite(fractions) | fractions <= 0 | fractions > 1)) {
+    stop("fractions must be at least one number, each in (0, 1].", call. = FALSE)
+  }
   out <- data.table::data.table(fraction = fractions)
   below <- fractions < HRD_FRACTION_FLOOR
   for (ct in jumble_hrd_cancer_types()) {

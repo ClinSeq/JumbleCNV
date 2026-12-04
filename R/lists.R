@@ -171,7 +171,7 @@ protein_span <- function(x) {
 #'
 #' A protein row names a variant in its gene (VEP `SYMBOL`) whose protein positions lie inside the row's range and
 #' whose consequence is of the row's class (`missense_variant`; `inframe_insertion` or `inframe_deletion`); when the
-#' row gives a transcript and the variant's annotation carries one (`Feature`), they must agree. A genomic row names
+#' row gives a transcript, the variant's annotated transcript (`Feature`) must be it. A genomic row names
 #' a variant with that exact allele when the row gives ref and alt, otherwise a variant that overlaps its window.
 #'
 #' @param dt Variants with `chromosome`, `start`, `REF`, `ALT`, `SYMBOL`, `Consequence`, `Protein_position` and
@@ -195,7 +195,7 @@ match_hotspots <- function(dt, hl) {
     if (nrow(v)) {
       cand <- merge(v, hl$protein, by = "symbol", allow.cartesian = TRUE)
       cand <- cand[cls == consequence & vs >= protein_start & ve <= protein_end &
-                     (is.na(transcript) | is.na(feature) | !nzchar(feature) | feature == transcript)]
+                     (is.na(transcript) | (!is.na(feature) & feature == transcript))]
       hit[unique(cand$i)] <- TRUE
     }
   }

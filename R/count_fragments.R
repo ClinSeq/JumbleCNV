@@ -7,7 +7,7 @@
 #' * `"fragment_midpoint_inward"`: a first-in-pair record (bit 64) that is not secondary or supplementary, whose read
 #'   and mate are mapped to the same chromosome, on opposite strands and facing each other (a forward-strand record
 #'   with positive `tlen`, a reverse-strand record with negative `tlen`). The aligner's proper-pair bit is not read
-#'   and `flag_mask` is not applied.
+#'   and no flag mask is applied; a `flag_mask` given gives a warning.
 #' * `"fragment_midpoint"`: a record whose flag has both the proper-pair bit (2) and the first-in-pair bit (64). It
 #'   is dropped when all bits of `flag_mask` are set in its flag (a mask of 2816 therefore drops a record only when
 #'   it is at once secondary, QC-failed and supplementary).
@@ -26,9 +26,11 @@
 #' @param bam_file Path to an indexed BAM file.
 #' @param ranges `GRanges` of bins; counts are returned in this order. Every sequence name must be present in the BAM
 #'   header.
-#' @param tlen_windows Named list of `c(lo, hi)` template-length windows (inclusive).
+#' @param tlen_windows List of `c(lo, hi)` template-length windows (inclusive) with unique, non-empty names; each
+#'   bound finite, `lo <= hi`.
 #' @param mapq Minimum mapping quality of the first-in-pair record.
-#' @param flag_mask Flag bits that, all set together, exclude a record (`"fragment_midpoint"` only).
+#' @param flag_mask Flag bits that, all set together, exclude a record (`"fragment_midpoint"` only; `NULL` gives
+#'   2816).
 #' @param yield_size Records read per chunk.
 #' @param count_source Which records stand for a fragment: `"fragment_midpoint_inward"` (default) or
 #'   `"fragment_midpoint"`.
@@ -47,15 +49,25 @@
 #' @export
 count_fragment_midpoints <- function(bam_file, ranges,
                                      tlen_windows = list(count = c(0, 1000), count_short = c(0, 150), count_medium = c(0, 300)),
-                                     mapq = 20, flag_mask = 2816, yield_size = 1e6,
+                                     mapq = 20, flag_mask = NULL, yield_size = 1e6,
                                      count_source = c("fragment_midpoint_inward", "fragment_midpoint")) {
   count_source <- match.arg(count_source)
   inward <- count_source == "fragment_midpoint_inward"
+  if (inward && !is.null(flag_mask)) {
+    warning("flag_mask is not applied to counts of kind 'fragment_midpoint_inward'.", call. = FALSE)
+  }
+  if (is.null(flag_mask)) flag_mask <- 2816
   if (!file.exists(bam_file)) stop("BAM file not found: ", bam_file)
   header_targets <- names(Rsamtools::scanBamHeader(bam_file)[[1]]$targets)
   missing <- setdiff(unique(as.character(GenomicRanges::seqnames(ranges))), header_targets)
   if (length(missing) > 0) stop("chromosome ", missing[1], " not present in the bam file")
-  stopifnot(length(tlen_windows) > 0, all(vapply(tlen_windows, length, integer(1)) == 2))
+  wn <- names(tlen_windows)
+  if (!is.list(tlen_windows) || length(tlen_windows) == 0 || is.null(wn) || any(is.na(wn) | !nzchar(wn)) || anyDuplicated(wn)) {
+    stop("tlen_windows must be a list of windows with unique, non-empty names.", call. = FALSE)
+  }
+  ok <- vapply(tlen_windows, function(w) is.numeric(w) && length(w) == 2 && all(is.finite(w)) && w[1] <= w[2], logical(1))
+  if (!all(ok)) stop("Each tlen_windows entry must be two finite numbers, the lower first: ", paste(wn[!ok], collapse = ", "),
+                     call. = FALSE)
 
   counts <- lapply(tlen_windows, function(w) integer(length(ranges)))
   bins_chr <- as.character(GenomicRanges::seqnames(ranges))

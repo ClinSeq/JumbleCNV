@@ -190,6 +190,10 @@ validate_forest_payload <- function(payload, n_features) {
     n <- length(tr$left)
     if (n < 1 || any(lengths(tr[cols]) != n)) stop("tree ", k, " has columns of unequal length", call. = FALSE)
     node <- seq_len(n)
+    for (ix in c("left", "right", "split_var")) {
+      v <- tr[[ix]]
+      if (!is.numeric(v) || any(!is.na(v) & v != round(v))) stop("tree ", k, ": ", ix, " must hold whole numbers", call. = FALSE)
+    }
     leaf <- tr$split_var == 0
     if (anyNA(leaf)) stop("tree ", k, ": split_var has NA", call. = FALSE)
     if (any(!leaf & (tr$split_var < 1 | tr$split_var > n_features))) {
@@ -243,6 +247,12 @@ model_feature_matrix <- function(model, newdata) {
   if (length(missing_features)) {
     stop("newdata lacks feature(s): ", paste(missing_features, collapse = ", "), call. = FALSE)
   }
+  # numeric, or wholly missing
+  not_numeric <- model$features[!vapply(model$features, function(f) {
+    v <- newdata[[f]]
+    is.numeric(v) || (is.logical(v) && all(is.na(v)))
+  }, logical(1))]
+  if (length(not_numeric)) stop("feature(s) not numeric: ", paste(not_numeric, collapse = ", "), call. = FALSE)
   cols <- lapply(model$features, function(f) as.numeric(newdata[[f]]))
   n <- unique(lengths(cols))
   if (length(n) != 1) stop("features of unequal length", call. = FALSE)

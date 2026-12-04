@@ -59,8 +59,10 @@ test_that("the inward counter follows its rule table", {
   }
 })
 
-test_that("the flag mask is not applied and the windows are inclusive", {
-  expect_equal(count_inward(sam_pair("x", 5100, 200, add1 = 512), flag_mask = 512)$count[3], 1L)
+test_that("no flag mask is applied, a mask given warns, and the windows are inclusive", {
+  expect_equal(count_inward(sam_pair("x", 5100, 200, add1 = 512))$count[3], 1L)
+  expect_warning(got <- count_inward(sam_pair("x", 5100, 200, add1 = 512), flag_mask = 512), "not applied")
+  expect_equal(got$count[3], 1L)
   for (tl in c(150, 151, 300, 301, 1000, 1001)) {
     got <- count_inward(unflagged_pair("g", 5100, tl))
     expect_equal(got$count[3], as.integer(tl <= 1000), info = paste("count", tl))

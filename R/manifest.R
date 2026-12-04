@@ -24,7 +24,7 @@ build_run_manifest <- function(sample_name, bam_file, reference_file, reference,
     if (is.character(path) && length(path) == 1 && file.exists(path)) unname(tools::md5sum(path)) else NA_character_
   }
   base_or_na <- function(path) if (is.character(path) && length(path) == 1) basename(path) else NA_character_
-  is_wgs <- !is.null(reference$target_bed_file) && grepl("wgs", reference$target_bed_file, ignore.case = TRUE)
+  is_wgs <- is_wgs_reference(reference)
   genome <- if (!is.null(reference$genome)) reference$genome else if (!is.null(counts$genome)) counts$genome else NA_character_
   # a reference built before 0.7 carries no composition; every item is then NA
   composition <- if (!is.null(reference$composition)) reference$composition else list()

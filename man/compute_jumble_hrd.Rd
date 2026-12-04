@@ -13,12 +13,14 @@ compute_jumble_hrd(
 \arguments{
 \item{variability}{One-row table from \code{compute_cn_variability()}.}
 
-\item{fractions}{Assumed tumour DNA fractions (default: 0.01 to 1.00 by 0.01, as the copy-number feature table).}
+\item{fractions}{Assumed tumour DNA fractions, at least one, each in (0, 1] (default: 0.01 to 1.00 by 0.01, as the
+copy-number feature table).}
 
 \item{model}{Model container for slot \code{hrd} (default: the bundled \code{\link{jumble_hrd_model}}).}
 }
 \value{
-A data.table with \code{fraction} and one column per cancer type.
+A data.table with \code{fraction}, one column per cancer type (\code{NA} below a fraction of 0.05) and
+\code{calibrated} (\code{FALSE} below a fraction of 0.10).
 }
 \description{
 The score over a sweep of assumed tumour DNA fractions and over the cancer types the model was trained for

@@ -32,8 +32,8 @@ option_list <- list(
         help = "Model file for the hrd slot, applied to the copy-number features (optional)", metavar = "FILE"
     ),
     make_option(c("-a", "--alpha"),
-        type = "double", default = 0.001,
-        help = "Segmentation alpha parameter [default: %default]", metavar = "N"
+        type = "double", default = NULL,
+        help = "Accepted but not applied: segmentation uses alpha 0.01 for panels and 1e-5 for WGS", metavar = "N"
     ),
     make_option(c("-c", "--correction"),
         type = "character", default = "optim",
@@ -137,12 +137,15 @@ if (!is.null(opt[["hotspot-list"]])) {
     cat("Hotspot list:", opt[["hotspot-list"]], "\n")
 }
 cat("Output:", output_dir, "\n")
-cat("Alpha:", opt$alpha, "\n")
 cat("Correction:", opt$correction, "\n")
 if (isTRUE(opt[["exclude-long-fragments"]])) {
     cat("Fragment length filter: excluding >300bp\n")
 }
 cat("\n")
+
+if (!is.null(opt$alpha)) {
+    warning("--alpha is not applied: segmentation uses alpha 0.01 for panels and 1e-5 for WGS.", call. = FALSE)
+}
 
 # Run Jumble
 result <- run_jumble(
@@ -151,7 +154,6 @@ result <- run_jumble(
     output_dir = output_dir,
     snp_vcf = opt$vcf,
     somatic_vcf = opt$somatic,
-    alpha = opt$alpha,
     correction = opt$correction,
     hrd_model_file = opt$model,
     exclude_long_fragments = if (isTRUE(opt[["exclude-long-fragments"]])) TRUE else NULL,

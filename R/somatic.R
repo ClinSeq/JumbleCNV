@@ -195,8 +195,48 @@ annotate_hotspots <- function(somatic, hotspot_list = NULL) {
   if (!all(is.na(somatic$CLIN_SIG))) {
     somatic[ix & grepl("pathogenic", CLIN_SIG), effect := "high-impact"]
   }
-  somatic[ix & is_hotspot == TRUE, effect := "hotspot"]
+  somatic[is_hotspot == TRUE, effect := "hotspot"]
   return(somatic)
+}
+
+#' The tumour's column of a somatic VCF
+#'
+#' The column the `##tumor_sample` header line names (Mutect2), else a column named `TUMOR`, else the only column,
+#' else the column matching the sample name (`sample_column_index()`). Stops when none of these decides.
+#' @param vcf A VCF object.
+#' @param sample_name The input's base name, or `NULL`.
+#' @param named The value of the `##tumor_sample` header line, or `NA`.
+#' @return The column's index.
+#' @noRd
+somatic_tumour_column <- function(vcf, sample_name = NULL, named = NA_character_) {
+  samples <- colnames(vcf)
+  if (!is.na(named) && sum(samples == named) == 1) return(which(samples == named))
+  if (sum(toupper(samples) == "TUMOR") == 1) return(which(toupper(samples) == "TUMOR"))
+  if (length(samples) == 1) return(1L)
+  m <- sample_column_index(samples, sample_name)
+  if (is.na(m$ix)) {
+    stop("The somatic VCF has ", length(samples), " sample columns and the tumour's cannot be chosen: no ##tumor_sample ",
+         "header line names one, no column is named TUMOR, and ", m$why, ".", call. = FALSE)
+  }
+  m$ix
+}
+
+#' The value of a `##key=value` line in a VCF header
+#'
+#' Reads the header of a plain or (b)gzipped VCF up to the `#CHROM` line.
+#' @return A character scalar, `NA` when the header has no such line.
+#' @noRd
+vcf_header_value <- function(vcf_file, key) {
+  con <- gzfile(vcf_file, "r")
+  on.exit(close(con))
+  prefix <- paste0("##", key, "=")
+  repeat {
+    lines <- readLines(con, n = 1000L, warn = FALSE)
+    if (!length(lines)) return(NA_character_)
+    hit <- lines[startsWith(lines, prefix)]
+    if (length(hit)) return(trimws(substring(hit[1], nchar(prefix) + 1L)))
+    if (!all(startsWith(lines, "##"))) return(NA_character_)
+  }
 }
 
 #' Map Somatic Variants to Reference Bins
@@ -244,10 +284,11 @@ map_variants_to_bins <- function(somatic, reference) {
 #' @param reference The Jumble reference object (containing $ranges).
 #' @param genome Genome build version ("hg19" or "hg38").
 #' @param hotspot_list Output of `read_hotspot_list()`, or `NULL`.
+#' @param sample_name The input's base name, matched to the column names when nothing else marks the tumour's.
 #' @return A data.table with somatic mutations (chromosome, start, AF, bin), or NULL on failure.
 #' @importFrom VariantAnnotation readVcf
 #' @noRd
-process_somatic_vcf <- function(vcf_file, reference, genome = "hg19", hotspot_list = NULL) {
+process_somatic_vcf <- function(vcf_file, reference, genome = "hg19", hotspot_list = NULL, sample_name = NULL) {
   if (is.null(vcf_file) || !file.exists(vcf_file)) {
     warning("Somatic VCF file not found or NULL.")
     return(NULL)
@@ -263,14 +304,8 @@ process_somatic_vcf <- function(vcf_file, reference, genome = "hg19", hotspot_li
 
   if (is.null(vcf) || length(vcf) == 0) return(NULL)
 
-  # Determine tumor index
-  samples <- colnames(vcf)
-  tumor_idx <- length(samples)
-  if ("TUMOR" %in% toupper(samples)) {
-    tumor_idx <- which(toupper(samples) == "TUMOR")[1]
-  } else if (length(samples) >= 2) {
-    tumor_idx <- 2
-  }
+  # The tumour's column
+  tumor_idx <- somatic_tumour_column(vcf, sample_name, vcf_header_value(vcf_file, "tumor_sample"))
 
   # 1. Extract Base Data
   somatic <- extract_base_variants(vcf, tumor_idx)
@@ -279,8 +314,9 @@ process_somatic_vcf <- function(vcf_file, reference, genome = "hg19", hotspot_li
     return(NULL)
   }
 
-  # 2. Filter: a record needs an allele fraction and, where the VCF reports read counts, at least 5 supporting reads
-  keep_mask <- !is.na(somatic$AF)
+  # 2. Filter: a record needs one alternative allele, an allele fraction and, where the VCF reports read counts, at
+  # least 5 supporting reads
+  keep_mask <- !is.na(somatic$AF) & S4Vectors::elementNROWS(SummarizedExperiment::rowRanges(vcf)$ALT) == 1
   if (isTRUE(attr(somatic, "counts_reported"))) keep_mask <- keep_mask & !is.na(somatic$AO) & somatic$AO >= 5
   somatic <- somatic[keep_mask]
 

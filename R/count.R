@@ -136,13 +136,17 @@ get_bam_info <- function(bam_file) {
 #' @importFrom data.table fread setnames data.table :=
 #' @importFrom stringr str_remove
 load_target_bed <- function(target_bed) {
-  # Detect header
-  first_line <- readLines(target_bed, n = 1)
-  has_header <- grepl("^[a-zA-Z]", first_line) && 
-    !grepl("^chr[0-9XYM]", first_line, ignore.case = TRUE)
-  
-  bed <- fread(target_bed, header = has_header)
+  # track, browser and comment lines are skipped; the first remaining line is a header when its second and third
+  # fields are not whole numbers
+  lines <- readLines(target_bed)
+  lines <- lines[nzchar(trimws(lines)) & !grepl("^(#|track([ \t]|$)|browser([ \t]|$))", lines)]
+  if (length(lines) == 0) stop("The BED file holds no intervals: ", target_bed, call. = FALSE)
+  first <- strsplit(trimws(lines[1]), "[ \t]+")[[1]]
+  has_header <- length(first) < 3 || !all(grepl("^[0-9]+$", first[2:3]))
+
+  bed <- fread(text = lines, header = has_header)
   if (ncol(bed) < 3) stop("BED file must have at least 3 columns")
+  if (nrow(bed) == 0) stop("The BED file holds no intervals: ", target_bed, call. = FALSE)
   
   setnames(bed, 1:3, c("chromosome", "start", "end"))
   
@@ -337,7 +341,7 @@ perform_bin_counts <- function(bam_file, ranges, count_source = DEFAULT_COUNT_SO
   # the flag mask belongs to "fragment_midpoint": secondary (256), QC fail (512), supplementary (2048), dropping a
   # record only when all three bits are set
   flag <- if (identical(count_source, LEGACY_COUNT_SOURCE)) 2816 else NULL
-  counts <- count_fragment_midpoints(bam_file, ranges, mapq = 20, flag_mask = if (is.null(flag)) 2816 else flag,
+  counts <- count_fragment_midpoints(bam_file, ranges, mapq = 20, flag_mask = flag,
                                      count_source = count_source,
                                      tlen_windows = list(all = c(0, 1000), short = c(0, 150), medium = c(0, 300)))
   list(flag = flag, all = counts$all, short = counts$short, medium = counts$medium)

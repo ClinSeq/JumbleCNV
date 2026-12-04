@@ -369,7 +369,7 @@ its digest does not match its content.
 
 ### 7.1 Somatic VCF Processing
 
-Somatic variants are extracted from VCF files with support for multiple caller formats:
+Somatic variants are extracted from VCF files with support for multiple caller formats. The tumour's column is the one Mutect2's `##tumor_sample` header line names, else a column named `TUMOR`, else the only column, else the one matching the input's name; records with more than one alternative allele are not used.
 
 - **Allele frequency**: Extracted from VAF, AF, or AD fields (in priority order)
 - **VEP annotation**: Parsed from CSQ INFO field when available, with fallback to INFO/GENE, INFO/EFFECT, INFO/CLINVAR

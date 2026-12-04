@@ -136,7 +136,7 @@ reference_composition <- function(reference) {
     tb <- table(x[!is.na(x)], useNA = "no")
     paste(paste0(names(tb), ":", as.integer(tb)), collapse = ";")
   }
-  is_wgs <- !is.null(reference$target_bed_file) && grepl("wgs", reference$target_bed_file, ignore.case = TRUE)
+  is_wgs <- is_wgs_reference(reference)
   list(
     n_samples = length(reference$samples),
     genome = if (!is.null(reference$genome)) reference$genome else NA_character_,
@@ -193,8 +193,10 @@ create_target_template <- function(counts1, is_wgs, allcounts) {
   targets[, c("clean_chr", "chr_factor") := NULL]
   
   if (!is_wgs && !is.null(counts1$bed)) {
-    bin_gr <- GenomicRanges::makeGRangesFromDataFrame(targets, seqnames.field = "chromosome", keep.extra.columns = FALSE)
-    bed_gr <- GenomicRanges::makeGRangesFromDataFrame(counts1$bed, seqnames.field = "chromosome", start.field = "start", end.field = "end", keep.extra.columns = TRUE)
+    # bins and BED rows compared on chromosome names without the chr prefix, whichever naming the BAM file had
+    bin_gr <- GenomicRanges::GRanges(sub("^chr", "", targets$chromosome), IRanges::IRanges(targets$start, targets$end))
+    bed <- data.table::as.data.table(counts1$bed)[, chromosome := sub("^chr", "", as.character(chromosome))]
+    bed_gr <- GenomicRanges::makeGRangesFromDataFrame(bed, seqnames.field = "chromosome", start.field = "start", end.field = "end", keep.extra.columns = TRUE)
     ol <- GenomicRanges::findOverlaps(bin_gr, bed_gr)
     
     map_dt <- data.table::data.table(bin_idx = S4Vectors::queryHits(ol))
@@ -221,15 +223,53 @@ create_target_template <- function(counts1, is_wgs, allcounts) {
   }
   targets[is_target == FALSE, type := "background"]
   
-  # Apply ordering to all counts
+  # Every count file is matched to the first by chromosome, start and end, then put in the template's order
+  bin_key <- function(gr) paste(sub("^chr", "", as.character(GenomicRanges::seqnames(gr))), GenomicRanges::start(gr),
+                                GenomicRanges::end(gr))
+  key1 <- bin_key(counts1$ranges)
   for (i in seq_along(allcounts)) {
-    if (!is.null(allcounts[[i]]$count)) allcounts[[i]]$count <- allcounts[[i]]$count[ordering]
-    if (!is.null(allcounts[[i]]$count_short)) allcounts[[i]]$count_short <- allcounts[[i]]$count_short[ordering]
-    if (!is.null(allcounts[[i]]$count_medium)) allcounts[[i]]$count_medium <- allcounts[[i]]$count_medium[ordering]
-    allcounts[[i]]$ranges <- allcounts[[i]]$ranges[ordering]
+    m <- match(key1, bin_key(allcounts[[i]]$ranges))
+    if (anyNA(m) || length(allcounts[[i]]$ranges) != length(key1)) {
+      stop(sprintf("Count file %d of %d does not have the bins of the first count file; a reference is built from count files with one bin definition.",
+                   i, length(allcounts)), call. = FALSE)
+    }
+    allcounts[[i]] <- subset_count_vectors(allcounts[[i]], m[ordering], ranges = TRUE)
   }
   
   list(targets = targets, allcounts = allcounts)
+}
+
+#' Stop when count files carry chromosome lengths of another build
+#'
+#' Compares the `chromlength` of every count file with the lengths of chromosomes 1 to 22, X and Y of the genome
+#' build, where both name the chromosome.
+#' @return `NULL`, invisibly.
+#' @noRd
+check_chromosome_lengths <- function(allcounts, genome) {
+  known <- build_chromosome_lengths(genome)
+  if (is.null(known)) return(invisible(NULL))
+  for (i in seq_along(allcounts)) {
+    cl <- allcounts[[i]]$chromlength
+    if (is.null(cl) || is.null(names(cl))) next
+    nm <- sub("^chr", "", names(cl))
+    shared <- intersect(nm, names(known))
+    if (length(shared) && any(as.numeric(cl[match(shared, nm)]) != known[shared])) {
+      stop(sprintf("Count file %d of %d has chromosome lengths of another build than %s.", i, length(allcounts), genome),
+           call. = FALSE)
+    }
+  }
+  invisible(NULL)
+}
+
+#' Lengths of chromosomes 1 to 22, X and Y of a genome build, named without the chr prefix
+#' @return A named numeric vector, or `NULL` when the build's BSgenome package is not installed.
+#' @noRd
+build_chromosome_lengths <- function(genome) {
+  pkg <- switch(genome, hg19 = "BSgenome.Hsapiens.UCSC.hg19", hg38 = "BSgenome.Hsapiens.UCSC.hg38", NULL)
+  if (is.null(pkg) || !requireNamespace(pkg, quietly = TRUE)) return(NULL)
+  sl <- GenomeInfoDb::seqlengths(getExportedValue(pkg, "Hsapiens"))
+  chroms <- paste0("chr", c(1:22, "X", "Y"))
+  stats::setNames(as.numeric(sl[chroms]), sub("^chr", "", chroms))
 }
 
 #' Calculate GC Content
@@ -290,8 +330,9 @@ load_cytobands <- function(genome) {
 #' @param annotation_source Source of annotation. Use "biomart" to fetch annotation from Ensembl, or provide a path
 #'   to an RDS file containing local annotation tables.
 #' @param mirror Optional Ensembl mirror passed to biomaRt when \code{annotation_source = "biomart"}.
-#' @param genome Genome version ("hg19" or "hg38"). If NULL, detected from
-#'   count files.
+#' @param genome Genome build ("hg19" or "hg38"). If NULL, the build the count files name, which must be one. A
+#'   build given here must agree with the one they name. The chromosome lengths the count files carry must be the
+#'   build's.
 #' @param output_file Path to save the output RDS file. If NULL, defaults to '<target BED name>.reference.RDS', or 'jumble.reference.RDS' without a target BED.
 #' @param cores Number of cores for parallel processing.
 #' @param sample_metadata Optional per-sample metadata: a data frame or the path to a CSV with a \code{sample} column
@@ -346,9 +387,16 @@ build_reference <- function(count_files, annotation_source = "biomart", genome =
   
   # 2. Determine Genome
   unique_genomes <- unique(stats::na.omit(cf_data$detected_genomes))
-  if (is.null(genome)) {
-    genome <- if (length(unique_genomes) == 1) unique_genomes else "hg19"
+  if (length(unique_genomes) > 1) {
+    stop("The count files are on different genome builds (", paste(unique_genomes, collapse = ", "), ").", call. = FALSE)
   }
+  if (is.null(genome)) {
+    if (length(unique_genomes) == 0) stop("The count files do not name their genome build; give genome = \"hg19\" or \"hg38\".", call. = FALSE)
+    genome <- unique_genomes
+  } else if (length(unique_genomes) == 1 && !identical(genome, unique_genomes)) {
+    stop("genome = \"", genome, "\" differs from the build the count files name (", unique_genomes, ").", call. = FALSE)
+  }
+  check_chromosome_lengths(cf_data$allcounts, genome)
   
   # 3. Load Annotation
   if (annotation_source == "biomart") {

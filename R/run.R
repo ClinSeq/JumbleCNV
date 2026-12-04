@@ -58,10 +58,7 @@ reorder_counts_to_reference <- function(counts, reference) {
       }
       
       # Reorder counts
-      if (!is.null(counts$count)) counts$count <- counts$count[map]
-      if (!is.null(counts$count_short)) counts$count_short <- counts$count_short[map]
-      if (!is.null(counts$count_medium)) counts$count_medium <- counts$count_medium[map]
-      counts$ranges <- counts$ranges[map]
+      counts <- subset_count_vectors(counts, map, ranges = TRUE)
     }
   }
   return(counts)
@@ -87,15 +84,26 @@ generate_counts_from_bam <- function(bam_file, reference, output_dir) {
   # The reference's bins in the BAM's chromosome naming, as generate_counts() names the bins it counts.
   bins <- reference$ranges
   if (get_bam_info(bam_file)$is_ucsc) seqlevelsStyle(bins) <- "UCSC" else seqlevelsStyle(bins) <- "Ensembl"
-  in_bam <- names(Rsamtools::scanBamHeader(bam_file)[[1]]$targets)
+  bam_lengths <- Rsamtools::scanBamHeader(bam_file)[[1]]$targets
+  in_bam <- names(bam_lengths)
   absent <- setdiff(GenomeInfoDb::seqlevelsInUse(bins), in_bam)
   if (length(absent) > 0) {
     stop("The reference has bins on chromosomes the BAM file does not have: ", paste(absent, collapse = ", "),
          ". The BAM file and the reference must be on the same genome.", call. = FALSE)
   }
+  if (!is.null(reference$chromlength) && !is.null(names(reference$chromlength))) {
+    ref_len <- stats::setNames(as.numeric(reference$chromlength), sub("^chr", "", names(reference$chromlength)))
+    bam_len <- stats::setNames(as.numeric(bam_lengths), sub("^chr", "", in_bam))
+    used <- intersect(sub("^chr", "", GenomeInfoDb::seqlevelsInUse(bins)), intersect(names(ref_len), names(bam_len)))
+    differ <- used[ref_len[used] != bam_len[used]]
+    if (length(differ) > 0) {
+      stop("Chromosome lengths in the BAM file differ from the reference's (", paste(utils::head(differ, 3), collapse = ", "),
+           "). The BAM file and the reference must be on the same genome.", call. = FALSE)
+    }
+  }
 
   message("Counting reads as '", source, "', the reference's kind of count...")
-  n <- count_fragment_midpoints(bam_file, bins, mapq = 20, flag_mask = if (is.null(flag)) 2816 else flag, count_source = source,
+  n <- count_fragment_midpoints(bam_file, bins, mapq = 20, flag_mask = flag, count_source = source,
                                 tlen_windows = list(count = c(0, 1000), count_short = c(0, 150), count_medium = c(0, 300)))
   counts <- list(
     input_bam_file = bam_file,
@@ -110,6 +118,11 @@ generate_counts_from_bam <- function(bam_file, reference, output_dir) {
     counts_schema_version = COUNTS_SCHEMA_VERSION
   )
   if (is.null(flag)) counts$flag <- NULL
+  # a targeted reference's BED name and rows, so that the saved counts can build a reference of the same design
+  if (!is_wgs_reference(reference) && !is.null(reference$target_bed_file)) {
+    counts$target_bed_file <- reference$target_bed_file
+    if (length(reference$allcounts) > 0 && !is.null(reference$allcounts[[1]]$bed)) counts$bed <- reference$allcounts[[1]]$bed
+  }
 
   saveRDS(counts, file.path(output_dir, paste0(basename(bam_file), ".counts.RDS")))
   counts
@@ -287,6 +300,31 @@ add_exon_annotations <- function(targets, reference) {
   return(targets)
 }
 
+#' Whether a reference is whole-genome
+#'
+#' The builder records `target_bed_file = "wgs"` for whole-genome counts; every step reads the design from it.
+#' @param reference Reference object.
+#' @return Logical scalar.
+#' @noRd
+is_wgs_reference <- function(reference) {
+  identical(reference$target_bed_file, "wgs")
+}
+
+#' Running median over the values present
+#'
+#' `stats::runmed()` over the non-missing values, with the window narrowed to the largest odd number not above their
+#' count; missing values stay missing.
+#' @noRd
+runmed_present <- function(x, k) {
+  out <- rep(NA_real_, length(x))
+  ok <- which(!is.na(x))
+  if (!length(ok)) return(out)
+  k <- min(k, length(ok))
+  if (k %% 2 == 0) k <- k - 1
+  out[ok] <- stats::runmed(x[ok], k)
+  out
+}
+
 #' Apply X Chromosome Correction
 #'
 #' @param targets Targets data.table
@@ -294,30 +332,22 @@ add_exon_annotations <- function(targets, reference) {
 #' @return Corrected targets
 #' @noRd
 apply_x_chromosome_correction <- function(targets, is_wgs) {
-  if (!is_wgs) {
-    try(
-      {
-        temp <- targets[chromosome == "X" & !is.na(log2)]
-        temp[, pos_1M := 1 * round(start / 1e6)]
-        temp[, bg := as.numeric(NA)][, bg := median(log2[is_target == FALSE],
-                                                    na.rm = TRUE
-        ), by = pos_1M]
-        temp[, tg := as.numeric(NA)][, tg := median(log2[is_target == TRUE &
-                                                           is_tiled == FALSE], na.rm = TRUE), by = pos_1M]
-        
-        temp <- unique(temp[, .(pos_1M, bg, tg)])
-        temp[, bg_median := stats::runmed(bg, 11, na.action = "na.omit")]
-        temp[, tg_median := stats::runmed(tg, 11, na.action = "na.omit")]
-        temp[, dif := bg_median - tg_median]
-        x_correct <- median(temp$dif, na.rm = TRUE)
-        
-        targets[chromosome == "X" & is_target == TRUE, log2 := log2 + x_correct]
-      },
-      silent = TRUE
-    )
+  if (is_wgs) return(targets)
+  temp <- targets[chromosome == "X" & !is.na(log2)]
+  if (nrow(temp) == 0) return(targets)
+  temp[, pos_1M := 1 * round(start / 1e6)]
+  temp[, bg := as.numeric(NA)][, bg := median(log2[is_target == FALSE], na.rm = TRUE), by = pos_1M]
+  temp[, tg := as.numeric(NA)][, tg := median(log2[is_target == TRUE & is_tiled == FALSE], na.rm = TRUE), by = pos_1M]
+  temp <- unique(temp[, .(pos_1M, bg, tg)])
+  temp[, dif := runmed_present(bg, 11) - runmed_present(tg, 11)]
+  x_correct <- suppressWarnings(stats::median(temp$dif, na.rm = TRUE))
+  if (!is.finite(x_correct)) {
+    message("X chromosome panel correction not applied: no 1 Mb window on X has both background and untiled target bins.")
+    return(targets)
   }
-  
-  return(targets)
+  # added to every X target bin, then held within the clamp of docs/METHODS.md 4.7
+  targets[chromosome == "X" & is_target == TRUE, log2 := pmin(pmax(log2 + x_correct, -5), 7)]
+  targets
 }
 
 #' Perform Segmentation
@@ -334,7 +364,7 @@ perform_segmentation <- function(targets, reference, alltargets, snp_table = NUL
   message("Segmenting...")
   
   alpha <- 0.01
-  if (reference$target_bed_file == "wgs") alpha <- 1e-5
+  if (is_wgs_reference(reference)) alpha <- 1e-5
   
   exons <- reference_annotation_table(reference, "allexons")
   allgenes <- reference_annotation_table(reference, "allgenes")
@@ -793,11 +823,16 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
 #'   classified from the normal (tumour-normal mode).
 #' @param vcf_sample Optional exact name of the tumour's column in \code{snp_vcf}. Without it the tumour column is the
 #'   only column; with \code{normal_sample} and two columns, the other one; otherwise the column matching the input's
-#'   base name (extension removed) exactly, else by substring, else the first column with a warning. The column used is recorded in the
-#'   manifest (\code{snp_vcf_sample}).
-#' @param somatic_vcf Optional path to a VCF file with somatic variants.
+#'   base name (extension removed) exactly, else by substring, else the column whose name the base name contains;
+#'   when none or more than one column matches, or a named column is not in the VCF, the run stops. The column used
+#'   is recorded in the manifest (\code{snp_vcf_sample}).
+#' @param somatic_vcf Optional path to a VCF file with somatic variants. The tumour's column is the one the
+#'   \code{##tumor_sample} header line names, else a column named \code{TUMOR}, else the only column, else the one
+#'   matching the input's base name as for \code{snp_vcf}; otherwise the run stops. Records with more than one
+#'   alternative allele are not used.
 #' @param cores Number of cores (unused).
-#' @param genome Genome version.
+#' @param genome Genome build of the reference ("hg19" or "hg38"). The run stops if it differs from the build the
+#'   reference records; for a reference that records none, it is the build used.
 #' @param correction String indicating the method: "optim" (L1+TV, default) or "rlm" (Robust LM).
 #' @param hrd_model_file Optional path to an RDS file holding a further model for the \code{hrd} slot: a
 #'   \code{jumble_model} container (see \code{\link{read_jumble_model}}), a plain function of the feature
@@ -881,6 +916,14 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
                        tumour_fraction = NULL, normal_sample = NULL, vcf_sample = NULL,
                        exclude_long_fragments = NULL, short_fragment_track = FALSE, annotation_mode = "auto",
                        prefix = NULL, gene_list = NULL, hotspot_list = NULL, ...) {
+  unused <- list(...)
+  if (length(unused)) {
+    nm <- names(unused)
+    if (is.null(nm)) nm <- rep("", length(unused))
+    nm[!nzchar(nm)] <- "(unnamed)"
+    warning("Arguments not used by run_jumble(): ", paste(nm, collapse = ", "), call. = FALSE)
+  }
+  correction <- match.arg(correction, c("optim", "rlm"))
   if (!dir.exists(output_dir)) dir.create(output_dir, recursive = TRUE)
   gene_list_table <- read_gene_list(gene_list)
   hotspot_table <- read_hotspot_list(hotspot_list)
@@ -893,6 +936,12 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
   
   # 1. Load Reference
   reference <- load_reference_data(reference_file, annotation_mode = annotation_mode)
+  if (!is.null(genome)) {
+    if (!is.null(reference$genome) && !identical(genome, reference$genome)) {
+      stop("genome = \"", genome, "\" differs from the reference's build (", reference$genome, ").", call. = FALSE)
+    }
+    reference$genome <- genome
+  }
   gene_table <- resolve_gene_list(gene_list_table, reference_annotation_table(reference, "allgenes"))
   
   # 2. Load or Generate Counts
@@ -914,14 +963,17 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
       }
     }
     if (length(match_idx) > 0) {
-      remaining <- length(reference$allcounts) - length(match_idx)
-      if (remaining >= 1) {
-        message("Test sample matched in reference. Excluding it before PCA...")
-        reference$allcounts <- reference$allcounts[-match_idx]
-        reference$samples <- reference$samples[-match_idx]
-      } else {
-        warning("Test sample matched all reference samples. Skipping leave-me-out exclusion to preserve reference for PCA.")
+      if (length(match_idx) == length(reference$allcounts)) {
+        stop("The query's counts are those of every reference sample; the reference must hold samples other than the query.",
+             call. = FALSE)
       }
+      message("Test sample matched in reference. Excluding it before PCA...")
+      reference$allcounts <- reference$allcounts[-match_idx]
+      reference$samples <- reference$samples[-match_idx]
+    }
+    if (length(reference$allcounts) < 2) {
+      stop(sprintf("The reference holds %d sample(s) other than the query; normalisation needs at least two.",
+                   length(reference$allcounts)), call. = FALSE)
     }
   }
 
@@ -952,7 +1004,9 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
   snp_table <- NULL
   snp_vcf_sample <- NA_character_
   sample_name <- sub("\\.(counts\\.RDS|counts\\.tsv(\\.gz)?|bam)$", "", basename(bam_file), ignore.case = TRUE)
-  if (!is.null(snp_vcf) && file.exists(snp_vcf)) {
+  input_name <- sample_name
+  if (!is.null(snp_vcf)) {
+    if (!file.exists(snp_vcf)) stop("SNP VCF not found: ", snp_vcf, call. = FALSE)
     message("Processing SNPs from VCF...")
     snp_table <- process_snps(snp_vcf, targets, sample_name = sample_name, normal_sample = normal_sample,
                               vcf_sample = vcf_sample)
@@ -969,16 +1023,8 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
   targets <- normalize_sample(targets, ref_pca, correction)
   fitted_components <- attr(targets, "fitted_components")
   
-  # Check if WGS
-  is_wgs <- FALSE
-  if (!is.null(reference$target_bed_file)) {
-    if (grepl("wgs", reference$target_bed_file, ignore.case = TRUE)) {
-      is_wgs <- TRUE
-    }
-  }
-  
-  # Apply X chromosome correction
-  targets <- apply_x_chromosome_correction(targets, is_wgs)
+  # Apply X chromosome correction (targeted references only)
+  targets <- apply_x_chromosome_correction(targets, is_wgs_reference(reference))
   
   # 8. Segment: the log ratios, and the allelic imbalance of the heterozygous sites (docs/METHODS.md 5.3)
   seg_result <- perform_segmentation(targets, reference, alltargets, snp_table = snp_table, sex = sex_from_snps,
@@ -1004,8 +1050,9 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
   # 9b. Process Somatic VCF
   somatic <- NULL
   if (!is.null(somatic_vcf)) {
-    use_genome <- if (!is.null(genome)) genome else if (!is.null(reference$genome)) reference$genome else "hg19"
-    somatic <- process_somatic_vcf(somatic_vcf, reference, genome = use_genome, hotspot_list = hotspot_table)
+    use_genome <- if (!is.null(reference$genome)) reference$genome else "hg19"
+    somatic <- process_somatic_vcf(somatic_vcf, reference, genome = use_genome, hotspot_list = hotspot_table,
+                                   sample_name = input_name)
   }
   
   # 10. Compute QC Metrics
