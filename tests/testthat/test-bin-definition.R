@@ -46,3 +46,31 @@ test_that("the fixture counts and reference share the frozen bin definition", {
   expect_identical(bin_definition_digest(counts$ranges), digests[V1 == "panel_synthetic"]$V3)
   expect_identical(bin_definition_digest(reference$ranges), digests[V1 == "panel_synthetic"]$V3)
 })
+
+test_that("whole-genome bins end one to two bin lengths before the chromosome end; impossible sizes stop", {
+  for (len in c(1000, 1050, 1199)) {
+    b <- JumbleCNV:::create_wgs_bins(c("1" = len), 100)
+    last_end <- max(GenomicRanges::end(b))
+    expect_true(last_end <= len - 100 && last_end > len - 200, info = len)
+    expect_identical(min(GenomicRanges::start(b)), 1L)
+  }
+  expect_error(JumbleCNV:::create_wgs_bins(c("1" = 1000, "2" = 150), 100), "Chromosome\\(s\\) 2 are shorter than two bins")
+  expect_error(JumbleCNV:::create_wgs_bins(c("1" = 1000), 0), "positive whole number")
+  expect_error(JumbleCNV:::create_wgs_bins(c("1" = 1000), 10.5), "positive whole number")
+})
+
+test_that("a target bin past a chromosome end stops the counting", {
+  bam <- write_probe_bam(random_probe_records(20, 31))
+  bed <- tempfile(fileext = ".bed")
+  writeLines(c("1\t10\t60\tEDGE", "1\t5000\t5200\tINNER"), bed)
+  expect_error(suppressMessages(generate_counts(bam, target_bed = bed)), "extend past a chromosome end \\(first on chromosome 1\\)")
+  writeLines(c("1\t249250580\t249250600\tEND", "1\t5000\t5200\tINNER"), bed)
+  expect_error(suppressMessages(generate_counts(bam, target_bed = bed)), "extend past a chromosome end \\(first on chromosome 1\\)")
+  writeLines("1\t5000\t5200\tINNER", bed)
+  expect_gt(length(suppressMessages(generate_counts(bam, target_bed = bed))$ranges), 0)
+  expect_equal(JumbleCNV:::get_bam_info(bam)$header_length, probe_chrom_lengths)
+  # sequences outside 1-22, X and Y are checked against their own length
+  mt <- GenomicRanges::GRanges("MT", IRanges::IRanges(c(16300, 16500), width = 200))
+  expect_error(JumbleCNV:::check_bins_within_chromosomes(mt, c(MT = 16569)), "1 target bin\\(s\\) extend past a chromosome end \\(first on chromosome MT\\)")
+  expect_null(JumbleCNV:::check_bins_within_chromosomes(mt[1], c(MT = 16569)))
+})

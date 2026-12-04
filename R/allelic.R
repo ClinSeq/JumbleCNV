@@ -115,8 +115,8 @@ allelic_breakpoints <- function(snp_table, sex = NA_character_, alpha = 0.01, np
   for (code in unique(het$chrom_code)) {
     h <- het[chrom_code == code]
     if (nrow(h) < 2) next
-    y <- cbs_smooth(h$imbalance)
     pos <- as.numeric(h$start)
+    y <- cbs_smooth_pieces(h$imbalance, pos, max_gap)   # each piece between forced gaps on its own
     cuts <- cbs_changepoints(y, alpha = alpha, nperm = nperm, seed = 1000 + code, pos = pos, min_span = min_span,
                              max_gap = max_gap)
     if (length(cuts) == 0) next

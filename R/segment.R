@@ -55,8 +55,8 @@ cbs_cuts <- function(targets, alpha, nperm = 10000) {
   for (chrom in unique(targets$chromosome)) {
     rows <- which(targets$chromosome == chrom & !is.na(targets$log2))
     if (length(rows) == 0) next
-    y <- cbs_smooth(targets$log2[rows])
     mid <- (as.numeric(targets$start[rows]) + as.numeric(targets$end[rows])) / 2
+    y <- cbs_smooth_pieces(targets$log2[rows], mid, SEGMENT_MAX_GAP)   # each piece between forced gaps on its own
     cuts <- cbs_changepoints(y, alpha = alpha, nperm = nperm, seed = chrom,   # own random stream per chromosome (src/cbs.c)
                              pos = mid, max_gap = SEGMENT_MAX_GAP)
     # every cut with the interval it lies in (between the bins it separates) and what made it

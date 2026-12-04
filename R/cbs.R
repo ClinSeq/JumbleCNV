@@ -143,6 +143,26 @@ cbs_boundary <- function(eta, nperm, r) {
     hi
   }, integer(1))
 }
+#' Outlier Smoothing of Each Piece Between Forced Gaps
+#'
+#' [cbs_smooth()] applied to each run of markers that the gap rule keeps together (consecutive positions less than
+#' `max_gap` apart), so that no value across a gap enters a piece's smoothing or its standard deviation.
+#' @param x Values in genomic order.
+#' @param pos Positions of the values, or `NULL` (one piece).
+#' @param max_gap The gap rule (see [cbs_changepoints()]).
+#' @return The smoothed values.
+#' @noRd
+cbs_smooth_pieces <- function(x, pos = NULL, max_gap = Inf) {
+  if (is.null(pos) || !is.finite(max_gap) || length(x) < 2) return(cbs_smooth(x))
+  piece <- cumsum(c(0, diff(as.numeric(pos)) >= max_gap))
+  out <- x
+  for (p in unique(piece)) {
+    i <- which(piece == p)
+    out[i] <- cbs_smooth(x[i])
+  }
+  out
+}
+
 #' Outlier Smoothing Before Segmentation
 #'
 #' The smoothing step published with CBS (Olshen et al. 2004; `smooth.CNA` in the DNAcopy documentation): a value

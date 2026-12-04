@@ -220,3 +220,22 @@ test_that("a gap of max_gap or more cuts the series before anything is tested", 
   y <- c(rnorm(20, sd = 0.2), rnorm(10, sd = 0.2), rnorm(10, 2, 0.2))
   expect_identical(JumbleCNV:::cbs_changepoints(y, pos = pos, max_gap = 5e6), c(20L, 30L))
 })
+
+test_that("each piece between forced gaps is smoothed on its own: values across a gap change nothing in it", {
+  set.seed(32)
+  a <- c(rnorm(29, 0, 0.1), 1.0)[c(1:24, 30, 25:29)]           # one bin sticking out on side A, 5 bins from the gap
+  pos <- c(seq_len(30) * 5e4, 9e6 + seq_len(30) * 5e4)          # a 7.55 Mb gap between the two sides
+  quiet_b <- rnorm(30, 0, 0.1); noisy_b <- rnorm(30, 0, 1.5)
+  sa <- function(b, p = pos) JumbleCNV:::cbs_smooth_pieces(c(a, b), p, 5e6)[1:30]
+  expect_identical(sa(quiet_b), sa(noisy_b))
+  pos_at_limit <- c(seq_len(30) * 5e4, 1.5e6 + 5e6 + (seq_len(30) - 1) * 5e4)   # a gap of exactly the limit splits too
+  expect_identical(sa(quiet_b, pos_at_limit), sa(noisy_b, pos_at_limit))
+  expect_false(identical(sa(quiet_b), a))                        # the outlier on side A is smoothed
+  expect_false(identical(JumbleCNV:::cbs_smooth(c(a, noisy_b))[1:30], sa(noisy_b)))   # whole-series smoothing differs
+  cuts_a <- function(b) {
+    tg <- data.table::data.table(chromosome = "1", start = pos, end = pos + 199, log2 = c(a + rep(c(0, 1), each = 15), b))
+    ct <- JumbleCNV:::cbs_cuts(tg, alpha = 0.01, nperm = 1000)$chrom[["1"]]
+    list(y = ct$y[1:30], cuts = ct$cuts[cut < 30])
+  }
+  expect_identical(cuts_a(quiet_b), cuts_a(noisy_b))
+})

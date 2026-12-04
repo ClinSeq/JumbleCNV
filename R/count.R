@@ -49,6 +49,7 @@ generate_counts <- function(bam_file, target_bed = NULL, wgs_bin_size = 10000,
     
     # Generate Bins
     target_ranges <- create_target_bins(raw_targets)
+    check_bins_within_chromosomes(target_ranges, bam_info$header_length)
     bg_ranges <- create_background_bins(raw_targets, chromlength)
     
     # Combine and Sort
@@ -127,7 +128,11 @@ get_bam_info <- function(bam_file) {
     len_vec <- seqlengths(seq_info)[existing_names]
   }
   
-  return(list(chromlength = len_vec, is_ucsc = is_ucsc))
+  # every sequence in the header, for checking that target bins end within their sequence
+  header_length <- seqlengths(seq_info)
+  names(header_length) <- str_remove(names(header_length), "^chr")
+
+  return(list(chromlength = len_vec, header_length = header_length, is_ucsc = is_ucsc))
 }
 
 #' Load and Standardize BED File
@@ -321,6 +326,15 @@ split_ranges_into_bins <- function(dt_ranges, bin_size) {
 #' @importFrom data.table data.table rbindlist
 #' @importFrom GenomicRanges makeGRangesFromDataFrame
 create_wgs_bins <- function(chromlength, bin_size) {
+  if (!is.numeric(bin_size) || length(bin_size) != 1 || !is.finite(bin_size) || bin_size < 1 || bin_size != round(bin_size)) {
+    stop("wgs_bin_size must be a positive whole number of bases.", call. = FALSE)
+  }
+  # the last bin ends at least one and less than two bin lengths before the chromosome end
+  short <- names(chromlength)[chromlength < 2 * bin_size]
+  if (length(short)) {
+    stop(sprintf("Chromosome(s) %s are shorter than two bins of %s bases and cannot be tiled.",
+                 paste(short, collapse = ", "), format(bin_size, scientific = FALSE)), call. = FALSE)
+  }
   bins_list <- lapply(names(chromlength), function(chrom) {
     len <- chromlength[chrom]
     starts <- seq(0, len - bin_size * 2, by = bin_size) + 1
@@ -332,6 +346,22 @@ create_wgs_bins <- function(chromlength, bin_size) {
   })
   bins <- rbindlist(bins_list)
   makeGRangesFromDataFrame(bins)
+}
+
+#' Stop when target bins extend past a chromosome end
+#' @param ranges Target bins, chromosome names without the chr prefix.
+#' @param chromlength Sequence lengths from the BAM header, named the same way.
+#' @return `NULL`, invisibly.
+#' @noRd
+check_bins_within_chromosomes <- function(ranges, chromlength) {
+  chr <- as.character(GenomicRanges::seqnames(ranges))
+  len <- as.numeric(chromlength[chr])
+  out <- GenomicRanges::start(ranges) < 1 | (!is.na(len) & GenomicRanges::end(ranges) > len)
+  if (any(out)) {
+    stop(sprintf("%d target bin(s) extend past a chromosome end (first on chromosome %s): a target lies too close to the end.",
+                 sum(out), chr[which(out)[1]]), call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 #' Perform BAM Counting
