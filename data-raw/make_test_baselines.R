@@ -1,8 +1,8 @@
 # The regression baselines in tests/testthat/baseline/, made from the synthetic fixtures (inst/testdata/gene_panel/,
 # inst/extdata/test_sample.bam): counts of the fixture BAM on the panel bins and on 10 kb whole-genome bins
 # (test-baseline-counts.R), and the outputs of run_jumble() on both test samples with both correction methods
-# (test-baseline-0.7.R). Run from the package root:
-#   Rscript inst/scripts/make_test_baselines.R
+# (test-baseline-0.7.R): the per-bin table and the segments. Run from the package root:
+#   Rscript data-raw/make_test_baselines.R
 # Deterministic: the seed is set below before every run.
 
 suppressPackageStartupMessages({
@@ -44,11 +44,6 @@ for (i in seq_len(nrow(runs))) {
                     names(targets))
   write_tsv(targets[, ..keep], paste0(prefix, "targets.tsv"))
   write_tsv(fread(file.path(tmp, paste0(s, ".cns"))), paste0(prefix, "segments.tsv"))
-  write_tsv(fread(file.path(tmp, paste0(s, ".qc.csv"))), paste0(prefix, "qc.tsv"))
-  features <- file.path(tmp, paste0(s, ".cn_features.csv"))
-  if (file.exists(features)) write_tsv(fread(features), paste0(prefix, "cn_features.tsv"))
-  snps <- file.path(tmp, paste0(s, ".jumble_snps.csv"))
-  if (file.exists(snps) && corr == "optim") write_tsv(fread(snps), paste0(s, ".snps.tsv"))
   unlink(tmp, recursive = TRUE)
 }
 

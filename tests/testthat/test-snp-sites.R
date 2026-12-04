@@ -67,7 +67,7 @@ test_that("process_snps carries the normal's column and reads POPAF and CSQ freq
 
 test_that("the tumour column is chosen by name, by elimination against the normal, or explicitly, and recorded", {
   targets <- data.table::data.table(chromosome = "1", start = c(1000L, 2000L), end = c(1199L, 2199L), bin = 1:2, is_target = TRUE)
-  # normal first, names unrelated to the input's name: the case that read the normal as the tumour up to 0.7
+  # normal first, names unrelated to the input's name
   f <- tempfile(fileext = ".vcf")
   write_vcf(f, character(0), c("PAIR-N-1", "PAIR-T-1"),
             c("1\t1010\t.\tA\tG\t.\tPASS\t.\tGT:AD:DP\t0/1:50,50:100\t0/1:70,30:100",
@@ -103,7 +103,7 @@ test_that("tumour-only classification is symmetric, data-driven at the edges, an
   expect_identical(cl$site_class[1001:2000], rep("het", 1000))        # both imbalanced sides are heterozygous
   expect_gt(mean(cl$site_class[1:800] == "hom_alt"), 0.98)
   expect_gt(mean(cl$site_class[801:1000] == "other"), 0.98)
-  # the old rule's casualty: ratios above 0.75 at a heterozygous site stay heterozygous
+  # ratios above 0.75 at a heterozygous site stay heterozygous
   expect_identical(cl$site_class[r > 0.75 & r < 1 - band], rep("het", sum(r > 0.75 & r < 1 - band)))
   # het-filtered input: no homozygous cluster, so every deep site is heterozygous, including those far out
   h <- data.table::data.table(allele_ratio = c(rbinom(900, 200, 0.5) / 200, rbinom(100, 200, 0.95) / 200), DP = 200L)

@@ -50,7 +50,7 @@ test_that("the removed copy-number feature table is not written", {
 test_that("every output file has exactly the documented columns, in order", {
   r <- fixture_run()
   files <- c(jumble.csv = "test_sample_1.jumble.csv", cns = "test_sample_1.cns", cnr = "test_sample_1.cnr",
-             seg = "test_sample_1_dnacopy.seg", jumble_snps.csv = "test_sample_1.jumble_snps.csv",
+             seg = "test_sample_1.seg", jumble_snps.csv = "test_sample_1.jumble_snps.csv",
              qc.csv = "test_sample_1.qc.csv",
              cn_variability.csv = "test_sample_1.cn_variability.csv",
              jumble_hrd.csv = "test_sample_1.jumble_hrd.csv")

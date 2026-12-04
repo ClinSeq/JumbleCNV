@@ -55,7 +55,7 @@ generate_counts(
 ```
 
 ### 2. Build Reference Panel
-Create a reference panel using a set of "normal" (CNV-negative) count files.
+Create a reference panel from the count files of normal samples, expected to carry no copy-number alterations.
 
 ```r
 count_files <- list.files("normal_counts/", pattern = ".counts.RDS$", full.names = TRUE)
@@ -88,51 +88,13 @@ print(head(results$segments))
 print(head(results$targets))
 ```
 
-### 4. Generate Frankenplot Report (Optional)
-Create an interactive HTML genome report from Jumble output files. Copy-number
-feature curves are displayed when a Jumble feature table is supplied with `hrdtable`.
-The main tumor overview is also written as a static PNG.
-
-```r
-hrd_table <- data.table::fread("jumble_results/tumor_sample.jumble_hrd.csv")
-
-frankenplot(
-  tumor_jumble_csv = "jumble_results/tumor_sample.jumble.csv",
-  tumor_cns = "jumble_results/tumor_sample.cns",
-  output_file = "tumor_sample_frankenplot.html",
-  tumor_snp_vcf = "germline_snps.vcf.gz",       # Optional: SNP allele ratios
-  somatic_vcf = "somatic_mutations.vcf.gz",      # Optional: somatic overlay
-  germline_vcf = "germline_mutations.vcf.gz",    # Optional: germline overlay
-  hrdtable = hrd_table,                         # Optional: the JumbleHRD score table
-  gene_list = "genes.tsv",                      # Optional: genes to label; germline track
-  hotspot_list = "hotspots.tsv",                # Optional: somatic variants to flag
-  output_png = "tumor_sample_frankenplot.png"    # Optional: static tumor plot
-)
-```
-
-The gene list sets which genes are labelled and shown in the Frankenplot germline track; the hotspot list sets which variants are flagged.
-
 ### Command Line Interface
 JumbleCNV also includes wrapper scripts for pipeline integration:
 *   `jumble-count.R`: Generate counts from BAM.
 *   `jumble-reference.R`: Build a reference panel.
 *   `jumble-run.R`: Run the full analysis.
-*   `jumble-frankenplot.R`: Generate a Frankenplot HTML report from Jumble output files.
 
 Find script locations with: `system.file("scripts", package = "JumbleCNV")`
-
-Example Frankenplot wrapper call:
-
-```sh
-Rscript $(Rscript -e 'cat(system.file("scripts", "jumble-frankenplot.R", package = "JumbleCNV"))') \
-  --jumble-csv jumble_results/tumor_sample.jumble.csv \
-  --cns jumble_results/tumor_sample.cns \
-  --output tumor_sample_frankenplot.html \
-  --output-png tumor_sample_frankenplot.png \
-  --tumor-snp-vcf germline_snps.vcf.gz \
-  --somatic-vcf somatic_mutations.vcf.gz \
-  --hrdtable jumble_results/tumor_sample.jumble_hrd.csv
-```
 
 ## Output Files
 
@@ -144,7 +106,7 @@ Rscript $(Rscript -e 'cat(system.file("scripts", "jumble-frankenplot.R", package
 | `<sample>.jumble.csv` | CSV | Bin-level targets with log2 ratios and counts |
 | `<sample>.cns` | TSV | CNVkit-compatible segment file |
 | `<sample>.cnr` | TSV | CNVkit-compatible bin-level file |
-| `<sample>_dnacopy.seg` | TSV | Segments in SEG layout (IGV, GISTIC) |
+| `<sample>.seg` | TSV | Segments in SEG layout (IGV, GISTIC) |
 | `<sample>.genes.csv` | CSV | Per-gene table (requires gene annotation in the reference) |
 | `<sample>.qc.csv` | CSV | QC metrics (21 columns, see [QC_METRICS.md](docs/QC_METRICS.md)) |
 | `<sample>.cn_variability.csv` | CSV | Within-arm copy-number variability (four length-weighted areas) |

@@ -52,7 +52,6 @@ Suggests:
     jsonlite,
     optparse,
     randomForest,
-    RJSONIO,
     testthat,
     knitr,
     rmarkdown,

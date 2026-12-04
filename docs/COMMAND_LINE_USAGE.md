@@ -116,7 +116,7 @@ Rscript jumble-run.R -r reference.RDS -b sample.bam -v germline.vcf.gz -s somati
 
 **Output files:**
 - `<sample>.jumble.csv` - Normalized bin-level copy number data
-- `<sample>.cns`, `<sample>.cnr`, `<sample>_dnacopy.seg` - Segments and bins in CNVkit and SEG layouts
+- `<sample>.cns`, `<sample>.cnr`, `<sample>.seg` - Segments and bins in CNVkit and SEG layouts
 - `<sample>.qc.csv` - QC metrics (21 columns, always generated)
 - `<sample>.manifest.tsv` - Versions, inputs and parameters of the run
 - `<sample>.cn_variability.csv` - Within-arm copy-number variability
@@ -128,46 +128,6 @@ Rscript jumble-run.R -r reference.RDS -b sample.bam -v germline.vcf.gz -s somati
 - `<sample>.png` - Copy number plot
 
 `<sample>` is the input file's base name, or `--prefix` when given; columns in `inst/schema/output_schema.md`.
-
----
-
-### 4. jumble-frankenplot.R
-
-Generate a Frankenplot HTML report from Jumble copy-number outputs. The wrapper
-also writes the main tumor overview figure as a static PNG.
-
-**Basic usage:**
-```bash
-Rscript jumble-frankenplot.R -j sample.jumble.csv -c sample.cns -o sample.frankenplot.html
-```
-
-**With explicit static PNG path:**
-```bash
-Rscript jumble-frankenplot.R -j sample.jumble.csv -c sample.cns -o sample.frankenplot.html --output-png sample.frankenplot.png
-```
-
-**Options:**
-- `-j, --jumble-csv FILE`: Tumor .jumble.csv file (required)
-- `-c, --cns FILE`: Tumor .cns segment file (required)
-- `-o, --output FILE`: Output HTML report file (required)
-- `--output-png FILE`: Static tumor overview PNG [default: output HTML path with .png extension]
-- `--normal-jumble-csv FILE`: Normal .jumble.csv file (optional)
-- `--normal-cns FILE`: Normal .cns segment file (optional)
-- `--tumor-snp-vcf FILE`: Tumor SNP VCF for allele-ratio plotting (optional)
-- `--normal-snp-vcf FILE`: Normal SNP VCF for allele-ratio plotting (optional)
-- `-s, --somatic-vcf FILE`: Somatic mutation VCF for variant overlay (optional)
-- `--germline-vcf FILE`: Germline mutation VCF for variant overlay (optional)
-- `--tumor-sample-name NAME`, `--normal-sample-name NAME`: Sample-name hints for choosing the VCF columns (optional)
-- `-g, --genome GENOME`: `hg19` or `hg38` [default: detected]
-- `--hrdtable FILE`: JumbleHRD score table `<sample>.jumble_hrd.csv` (optional)
-- `--qc-file FILE`: QC metrics CSV file (optional; auto-detected when omitted)
-- `--dpyd-json FILE`, `--dpyd-csv FILE`: DPYD genotyping result and evidence for the report's DPYD tab (optional)
-- `--gene-list FILE`: Gene list whose genes are labelled and whose rare germline variants are shown (optional; without it the germline track is empty)
-- `--hotspot-list FILE`: Hotspot list whose somatic variants are flagged (optional)
-
-**Output files:**
-- `<sample>.frankenplot.html` - Interactive Frankenplot report
-- `<sample>.frankenplot.png` - Static main tumor overview plot
 
 ---
 

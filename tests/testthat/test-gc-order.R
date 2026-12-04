@@ -4,7 +4,7 @@ library(JumbleCNV)
 # GC is never corrected after the reference (docs/METHODS.md 4.5): the query's log ratio, centred on its own backbone
 # median, is fitted in one robust fit on a constant, the reference median, a GC spline and the reference components;
 # nothing reference-derived is subtracted before that fit and no GC step follows it. The order is pinned structurally;
-# the effect on the engine_synthetic fixtures: a strong non-linear GC curve multiplied into a tumour's counts leaves its
+# the effect on the simulated engine_synthetic fixtures: a strong non-linear GC curve multiplied into a tumour's counts leaves its
 # profile unchanged, and a large planted loss is not read as GC bias.
 
 engine_dir <- function() {

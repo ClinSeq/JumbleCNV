@@ -1,2 +1,0 @@
-sample	bam_file	reference_file	snp_vcf	somatic_vcf	median_target_count	gc_bias	noise	waviness	het_snps	hom_snps	sex	somatic_snvs	somatic_indels	MSI_mono	MSI_di	MSI_tri	tumour_fraction	tumour_fraction_source	snp_mode	het_sites	homalt_sites
-test_sample_2	test_sample_2.counts.RDS	reference.RDS	NA	NA	87	-0.07	0.15	0.08	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA

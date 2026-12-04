@@ -352,10 +352,8 @@ perform_segmentation <- function(targets, reference, alltargets, snp_table = NUL
   targets <- seg_res$targets
   segments <- seg_res$segments
   
-  # Merge back bins removed during filtering without overwriting normalized rows.
-  # The normalized/segmented table is authoritative for bins that survived
-  # processing. Older logic merged by all common columns, which could reintroduce
-  # pre-normalization rows and drop corrected values such as background log2.
+  # Add back the bins removed during filtering. The normalized and segmented table is authoritative for the bins
+  # that survived processing; their rows are not replaced.
   missing_bins <- alltargets[!bin %in% targets$bin]
   if (nrow(missing_bins) > 0) {
     targets <- data.table::rbindlist(list(targets, missing_bins), fill = TRUE)
@@ -689,7 +687,7 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
     seg[, chrom := stringr::str_replace(chrom, "X", "23")]
     seg[, chrom := as.numeric(chrom)]
     data.table::fwrite(seg, file.path(output_dir, paste0(
-      sample_name, "_dnacopy.seg"
+      sample_name, ".seg"
     )), sep = "\t")
   }
   
@@ -784,8 +782,7 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
 
 #' Run Jumble Analysis
 #'
-#' Runs the complete Jumble analysis pipeline on a query sample. For interactive HTML genome reports, use the standalone
-#' \code{\link{frankenplot}} function on the output files.
+#' Runs the complete Jumble analysis pipeline on a query sample.
 #'
 #' @param bam_file Path to the input BAM file.
 #' @param reference_file Path to the reference RDS file.

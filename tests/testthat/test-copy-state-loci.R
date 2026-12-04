@@ -39,3 +39,13 @@ test_that("the loci layers are added to a panel and the sweep marks a supplied f
   marked <- plot_jumble_hrd(tab)
   expect_true(any(vapply(marked$layers, function(l) inherits(l$geom, "GeomVline"), logical(1))))
 })
+
+test_that("plot_jumble_hrd checks the score table before plotting", {
+  old <- data.table::data.table(fraction = c(0.3, 0.6), transitions = 4, local_gain = 1, predicted_gis = 0.2, custom_HRD = NA)
+  expect_error(plot_jumble_hrd(old), "0.6 feature table")
+  expect_error(plot_jumble_hrd(data.frame(x = 1)), "not a JumbleHRD score table")
+  v <- data.table::data.table(var_gain = 120, var_loss = 90, var_focal_gain = 20, var_focal_loss = 15)
+  scores <- compute_jumble_hrd(v, fractions = c(0.3, 0.6))
+  expect_identical(JumbleCNV:::check_hrd_score_table(scores), data.table::as.data.table(scores))
+  expect_s3_class(plot_jumble_hrd(scores), "ggplot")
+})

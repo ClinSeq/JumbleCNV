@@ -1,15 +1,14 @@
 library(testthat)
 library(JumbleCNV)
 
-# Agreement with the baseline in tests/testthat/baseline/ (inst/scripts/make_test_baselines.R), made from the synthetic
+# Agreement with the baseline in tests/testthat/baseline/ (data-raw/make_test_baselines.R), made from the synthetic
 # fixtures. Tolerances are widened only with a stated reason.
 
 TOL <- list(
   log2_abs = 1e-8,          # the rlm path: own Huber IRLS against MASS::rlm
   breakpoint_bins = 1L,     # a baseline breakpoint is matched within this many bins
   breakpoint_share = 0.95,  # share of baseline breakpoints that must be matched
-  segment_mean_abs = 0.05,  # segment medians, matched by overlap
-  feature_abs = 1e-8        # retained copy-number features per tumour-fraction row
+  segment_mean_abs = 0.05   # segment medians, matched by overlap
 )
 
 baseline_dir <- function() testthat::test_path("baseline")
@@ -34,9 +33,7 @@ run_sample <- function(sample, correction) {
   suppressMessages(run_jumble(file.path(td, "samples", paste0(sample, ".counts.RDS")), file.path(td, "reference.RDS"),
                               output_dir = out, snp_vcf = vcf, correction = correction))
   list(targets = as_chr(data.table::fread(file.path(out, paste0(sample, ".jumble.csv")))),
-       segments = as_chr(data.table::fread(file.path(out, paste0(sample, ".cns")))),
-       features = if (file.exists(file.path(out, paste0(sample, ".cn_features.csv"))))
-         data.table::fread(file.path(out, paste0(sample, ".cn_features.csv"))) else NULL)
+       segments = as_chr(data.table::fread(file.path(out, paste0(sample, ".cns")))))
 }
 
 # breakpoints as the bin index after which a new segment starts, per chromosome

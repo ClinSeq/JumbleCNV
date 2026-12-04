@@ -49,7 +49,7 @@ test_that("a change of tumour content cancels: the constraint holds by construct
   half <- data.table::data.table(var_gain = 60, var_loss = 45, var_focal_gain = 10, var_focal_loss = 7.5)
   s2 <- compute_jumble_hrd(half, fractions = 0.3)$Ovary
   expect_equal(s1, s2, tolerance = 0.02)
-  # the sum of the area coefficients is what the fraction term used to cancel; there is no fraction term now
+  # the model has no separate fraction term
   expect_false("log_tdf" %in% names(JumbleCNV:::JUMBLE_HRD_COEFFICIENTS))
 })
 

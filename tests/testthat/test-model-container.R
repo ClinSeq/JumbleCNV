@@ -124,7 +124,7 @@ test_that("the HRD hook accepts containers and reports the model's own score", {
   feats <- as.data.frame(as.list(setNames(rep(1, 3), count_features)))
   feats$z_var_focal_gain <- 2; feats$z_var_loss <- 3
   expect_equal(apply_hrd_model(hand_regression_forest(), feats), (20 + 3) / 2)
-  # since 0.7 a classification model's probability is reported as it is, not multiplied by 100
+  # a classification model's score is its probability, between 0 and 1
   expect_equal(apply_hrd_model(hand_classification_forest(), feats), 2 / 3)
   other <- hand_regression_forest(); other$slot <- "other"
   expect_error(apply_hrd_model(other, feats), "expected 'hrd'")

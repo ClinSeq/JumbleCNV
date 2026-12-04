@@ -2,7 +2,7 @@ library(testthat)
 library(JumbleCNV)
 
 # A reference of men and women differs about twofold on chrX. The reference's variance filter must not read that as
-# noise (it dropped nearly every X bin up to 0.7); it still drops a noisy X bin, and autosomes are filtered as before.
+# noise; it still drops a noisy X bin, and filters autosomes by the same rule.
 
 test_that("chrX bins survive a mixed-sex reference and a noisy X bin is still dropped", {
   set.seed(13)

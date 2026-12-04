@@ -99,7 +99,7 @@ segmentation), where the allelic imbalance of the heterozygous sites changes (th
 Tab-separated, one row per bin with non-missing `log2`: `chromosome`, `start`, `end`, `gene` (`-` when none),
 `bed_name`, `depth` (= `count`), `log2`, `weight` (always 1), `gc`, `count`, `type`.
 
-## `<sample>_dnacopy.seg`: segments in SEG layout
+## `<sample>.seg`: segments in SEG layout
 
 Tab-separated: `ID` (sample), `chrom` (numeric; X = 23, Y = 24), `loc.start`, `loc.end`, `num.mark`, `seg.mean`
 (unrounded segment median), `C` (`NA`). The segmentation is the package's own

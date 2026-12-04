@@ -1,5 +1,5 @@
-# Model container: a learned model carried as data and predicted by package code, so that no GPL package is needed at
-# run time (tests/testthat/test-licences.R guards the dependencies). One file format serves an open basic model and a closed one
+# Model container: a learned model carried as data and predicted by package code, so that prediction does not need the
+# randomForest package (GPL) (tests/testthat/test-licences.R guards the dependencies). One file format serves an open basic model and a closed one
 # supplied by a consumer. Exporters read fitted objects (a randomForest) at export time only.
 
 MODEL_CONTAINER_VERSION <- "1"

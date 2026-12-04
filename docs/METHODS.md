@@ -32,7 +32,7 @@ Jumble is a copy number analysis method designed for both targeted sequencing (g
 5. **Copy-number features** — measures of copy-number variability, scored by JumbleHRD across assumed tumour DNA fractions
 6. **Variant integration** — local germline background and somatic annotation
 
-The method is implemented in R (with a small C core for segmentation) and uses Bioconductor infrastructure (GenomicRanges, Rsamtools, GenomicAlignments, VariantAnnotation). No GPL package is imported: counting (`count_fragment_midpoints()`), robust regression (`R/robust_lm.R`) and segmentation (`R/cbs.R`, `src/cbs.c`) are the package's own, each written from the published method or rule.
+The method is implemented in R (with a small C core for segmentation) and uses Bioconductor infrastructure (GenomicRanges, Rsamtools, GenomicAlignments, VariantAnnotation). Apart from R's own base packages, no package under a GPL licence is imported: counting (`count_fragment_midpoints()`), robust regression (`R/robust_lm.R`) and segmentation (`R/cbs.R`, `src/cbs.c`) are the package's own, each written from the published method or rule.
 
 ---
 
@@ -76,7 +76,7 @@ Bins are classified as "tiled" if the distance to the nearest neighboring bin is
 
 ### 3.1 Reference Composition
 
-A reference panel is built from a set of CNV-negative ("normal") samples. The reference object stores:
+A reference panel is built from normal samples, expected to carry no copy-number alterations. The reference object stores:
 
 - **Raw counts** for all reference samples (all three fragment length categories)
 - **Target template** with bin coordinates, GC content, and gene annotations
@@ -398,9 +398,9 @@ The background is written per bin (`local_snp_bg` in `<sample>.jumble.csv`).
 
 ### 7.3 Gene and Hotspot Lists
 
-The user may give a gene list and a hotspot list to `run_jumble()` and `frankenplot()` (formats in `?run_jumble`, Details).
+The user may give a gene list and a hotspot list to `run_jumble()` (formats in `?run_jumble`, Details).
 
-- **Gene list**: `symbol`, optionally `ensembl_gene_id`, `previous_symbols` and `label`. A symbol is placed on the reference's gene annotation through its Ensembl gene id, else its symbol, else a previous symbol. A segment lists the listed genes whose exons it overlaps in `relevance`, as `SYMBOL` or `SYMBOL|label`; the label is the list's. The plot colours and names the listed genes and labels their somatic variants; the Frankenplot germline track shows the rare variants of listed genes only, and is empty without a list.
+- **Gene list**: `symbol`, optionally `ensembl_gene_id`, `previous_symbols` and `label`. A symbol is placed on the reference's gene annotation through its Ensembl gene id, else its symbol, else a previous symbol. A segment lists the listed genes whose exons it overlaps in `relevance`, as `SYMBOL` or `SYMBOL|label`; the label is the list's. The plot colours and names the listed genes and labels their somatic variants.
 - **Hotspot list**: a protein row (`symbol`, `protein_start`, optionally `protein_end`, `consequence` `missense` or `inframe`, optionally an Ensembl `transcript`) names a variant in the gene whose protein positions lie in the range and whose consequence is of that class, on that transcript when the row gives one; a genomic row (`chromosome`, `start`, optionally `end`, `ref`, `alt`) names the variant with that allele when ref and alt are given, otherwise any variant overlapping the window. A named variant has the effect `hotspot`.
 
 ## 8. Quality Control Metrics

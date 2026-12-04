@@ -959,7 +959,10 @@ check_hrd_score_table <- function(tab) {
 #' @param title Plot title.
 #' @param subtitle Optional subtitle (the arms measured, on the sweep).
 #' @return A ggplot object.
-#' @noRd
+#' @examples
+#' areas <- data.frame(var_gain = 120, var_loss = 90, var_focal_gain = 20, var_focal_loss = 15)
+#' plot_jumble_hrd(compute_jumble_hrd(areas, fractions = seq(0.1, 0.9, 0.1)))
+#' @export
 plot_jumble_hrd <- function(hrd_table, title = NULL, subtitle = NULL) {
   hrd_table <- check_hrd_score_table(hrd_table)
   types <- intersect(jumble_hrd_cancer_types(), names(hrd_table))

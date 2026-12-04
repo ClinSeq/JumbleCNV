@@ -1,9 +1,9 @@
 library(testthat)
 library(JumbleCNV)
 
-# Fixtures derived from a separate synthetic panel set (inst/testdata/engine_synthetic, README.md): the reference
-# is rebuilt from the synthetic normals, and the whole run is exercised on tumours in
-# both SNP input modes, with the per-segment and per-site outputs checked.
+# Simulated panel fixtures (inst/testdata/engine_synthetic, README.md; truth tables in truth/): the reference is
+# rebuilt from the simulated normals, and the whole run is exercised on tumours in both SNP input modes, with the
+# per-segment and per-site outputs checked against the planted sites.
 
 engine_dir <- function() {
   td <- system.file("testdata", "engine_synthetic", package = "JumbleCNV")
@@ -37,7 +37,7 @@ test_that("the reference is rebuilt from the synthetic normals with the same bin
   expect_length(ref$samples, 6)
   expect_identical(ref$count_source, "fragment_midpoint")
   expect_identical(ref$genome, "hg19")
-  # the bins are the synthetic set's target bins (200 bp) plus Jumble's background bins
+  # the bins are the design's 200 bp target bins plus the background bins
   w <- GenomicRanges::width(ref$ranges)
   expect_gt(sum(w == 200), 5000)
   expect_true(all(w[w != 200] > 3e5))
@@ -45,6 +45,7 @@ test_that("the reference is rebuilt from the synthetic normals with the same bin
 
 test_that("both SNP modes run and the measurements for external estimators are emitted", {
   td <- engine_dir()
+  truth_sites <- data.table::fread(file.path(td, "truth", "sites.tsv.gz"))
   for (nm in c("engine_t1", "engine_t3", "engine_t5", "engine_t8")) {
     for (with_normal in c(FALSE, TRUE)) {
       r <- run_engine_sample(td, nm, with_normal)
@@ -70,6 +71,16 @@ test_that("both SNP modes run and the measurements for external estimators are e
       expect_true(sum(seg$n_het) > 500)
       snps <- data.table::fread(file.path(r$out, paste0(nm, ".jumble_snps.csv")))
       expect_true(all(c("site_class", "population_af", "segment") %in% names(snps)))
+      # by locus: every planted site is read; planted heterozygous sites are classed heterozygous in both modes, and
+      # with the normal the planted homozygous-alternate sites are classed homozygous
+      planted <- truth_sites[sample == nm]
+      m <- merge(snps[, .(chromosome = as.character(chromosome), position = start, site_class)],
+                 planted[, .(chromosome = as.character(chromosome), position, class)], by = c("chromosome", "position"))
+      expect_identical(nrow(m), nrow(planted))
+      expect_gt(mean(m[class == "het"]$site_class == "het"), 0.99)
+      if (with_normal) expect_gt(mean(m[class == "hom_alt"]$site_class == "hom_alt"), 0.99)
+      # the segment table counts each heterozygous-classed site once
+      expect_identical(sum(seg$n_het), sum(snps$site_class == "het"))
     }
   }
 })
@@ -86,4 +97,23 @@ test_that("an externally supplied tumour DNA fraction is recorded and flagged on
   expect_equal(hrd[at_supplied_fraction == TRUE]$fraction, 0.3)
   expect_error(run_jumble(file.path(td, "samples", "engine_t3.counts.RDS"), file.path(td, "reference.RDS"), output_dir = tempfile(),
                           tumour_fraction = 1.5, annotation_mode = "none"), "in \\[0, 1\\]")
+})
+
+test_that("the planted somatic records with at least five supporting reads are read with their read counts", {
+  td <- engine_dir()
+  ref <- readRDS(file.path(td, "reference.RDS"))
+  planted <- data.table::fread(file.path(td, "truth", "somatic.tsv"))
+  # the two tumours hold records below the rule, so the rule is exercised
+  expect_gt(sum(planted[sample %in% c("engine_t1", "engine_t5")]$AD < 5), 0)
+  for (nm in c("engine_t1", "engine_t5")) {
+    so <- suppressMessages(JumbleCNV:::process_somatic_vcf(file.path(td, "samples", paste0(nm, ".somatic.vcf.gz")), ref, genome = "hg19"))
+    pl <- planted[sample == nm & AD >= 5]
+    m <- merge(so[, .(chromosome = as.character(chromosome), position = start, AO, DP, AF)],
+               pl[, .(chromosome = as.character(chromosome), position, AD, depth)], by = c("chromosome", "position"))
+    expect_identical(nrow(so), nrow(pl))
+    expect_identical(nrow(m), nrow(pl))
+    expect_equal(m$AO, m$AD)
+    expect_equal(m$DP, m$depth)
+    expect_equal(m$AF, m$AD / m$depth)
+  }
 })

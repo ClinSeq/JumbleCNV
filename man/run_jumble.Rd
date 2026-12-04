@@ -95,8 +95,7 @@ Details). Without one, no somatic variant is flagged.}
 A list containing results (targets, segments, manifest, variability, hrd).
 }
 \description{
-Runs the complete Jumble analysis pipeline on a query sample. For interactive HTML genome reports, use the standalone
-\code{\link{frankenplot}} function on the output files.
+Runs the complete Jumble analysis pipeline on a query sample.
 }
 \details{
 A gene list and a hotspot list can be supplied by the user.

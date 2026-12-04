@@ -1,7 +1,7 @@
-sample	role
-engine_n1	reference
-engine_n2	reference
-engine_n3	reference
-engine_n4	reference
-engine_n5	reference
-engine_n6	reference
+sample	role	library_size	gc_slope
+engine_n1	reference	1.2539	-0.3729
+engine_n2	reference	0.8718	-0.5698
+engine_n3	reference	0.9918	0.488
+engine_n4	reference	0.9004	0.562
+engine_n5	reference	0.9366	-0.17
+engine_n6	reference	0.9309	-0.3759

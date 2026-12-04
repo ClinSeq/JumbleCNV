@@ -1,6 +1,5 @@
-# The 5 Mb binning the copy-number measures are computed on, and the chromosome arm definitions it uses.
-# The arm-level counts (local_gain, local_loss, focal_gain) and <sample>.cn_features.csv were removed in 0.7:
-# the package measures within-arm variability (R/cn_variability.R) and scores it with JumbleHRD (R/hrd_model.R).
+# The 5 Mb binning the copy-number measures are computed on, and the chromosome arm definitions it uses. The
+# within-arm variability (R/cn_variability.R) is measured on these bins and scored by JumbleHRD (R/hrd_model.R).
 
 #' 5 Mb Bins of the Copy-Number Features
 #'

@@ -35,8 +35,7 @@ JUMBLE_HRD_COEFFICIENTS <- c(
   "type_Prostate"     = -0.809830471546
 )
 
-# Below this tumour DNA fraction the score is not reported: the areas carry too little signal to support one,
-# and a number there would read as a confident negative.
+# Below this tumour DNA fraction the score is not reported: the areas carry too little signal to support one.
 HRD_FRACTION_FLOOR <- 0.05
 
 # Below this fraction the score still orders samples but is not calibrated: a sample's own score falls steeply as

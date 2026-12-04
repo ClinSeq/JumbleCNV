@@ -15,6 +15,15 @@ inst/extdata/gene_annotation_hg19_chr1_chr2.rds
   through biomaRt by data-raw/make_vignette_annotation.R. Ensembl imposes no restrictions on access to or use of the
   data it provides (https://www.ensembl.org/info/about/legal/disclaimer.html).
 
-inst/extdata/test_sample.bam, inst/testdata/
+inst/extdata/test_sample.bam, inst/testdata/gene_panel/
   Fully synthetic fixtures generated from the hg19 reference sequence (BSgenome.Hsapiens.UCSC.hg19, UCSC/GRC
   assembly) by data-raw/make_synthetic_fixtures.R; no sequencing sample contributed. See inst/testdata/README.md.
+
+inst/testdata/engine_synthetic/
+  Fully synthetic fixtures simulated by data-raw/make_engine_synthetic_fixtures.R, with GC content and reference bases
+  from the hg19 reference sequence (BSgenome.Hsapiens.UCSC.hg19); no sequencing sample contributed. See
+  inst/testdata/engine_synthetic/README.md.
+
+src/cbs.c (random-number generator)
+  The xoshiro256** and splitmix64 generators follow the reference implementations by David Blackman and Sebastiano
+  Vigna (https://prng.di.unimi.it/), which their authors dedicate to the public domain.

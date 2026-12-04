@@ -5,8 +5,7 @@ LABEL org.opencontainers.image.title="JumbleCNV" \
       org.opencontainers.image.source="https://github.com/ClinSeq/JumbleCNV" \
       org.opencontainers.image.licenses="Apache-2.0"
 
-# System libraries for Rsamtools (htslib) and curl/xml based Bioconductor deps; pandoc is the rendering backend
-# rmarkdown needs for the Frankenplot HTML report (Sarath Murugan)
+# System libraries for Rsamtools (htslib) and curl/xml based Bioconductor deps
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libcurl4-openssl-dev \
         libssl-dev \
@@ -14,18 +13,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         zlib1g-dev \
         libbz2-dev \
         liblzma-dev \
-        pandoc \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/Jumble
 
-# 1. Install CRAN/Bioconductor dependencies from DESCRIPTION only, plus the suggested packages the command-line
-#    scripts (optparse) and the Frankenplot report (rmarkdown, knitr) need, so this expensive layer stays cached when
-#    only R code changes.
+# 1. Install CRAN/Bioconductor dependencies from DESCRIPTION only, plus the suggested package the command-line
+#    scripts need (optparse), so this expensive layer stays cached when only R code changes.
 COPY DESCRIPTION .
 RUN Rscript -e 'install.packages("pak", repos = sprintf("https://r-lib.github.io/p/pak/stable/%s/%s/%s", .Platform$pkgType, R.Version()$os, R.Version()$arch))' \
     && Rscript -e 'pak::local_install_deps(dependencies = "hard")' \
-    && Rscript -e 'pak::pkg_install(c("optparse", "rmarkdown", "knitr"))' \
+    && Rscript -e 'pak::pkg_install("optparse")' \
     && rm -rf /tmp/* /root/.cache
 
 # 2. Install the JumbleCNV package itself

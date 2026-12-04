@@ -1,7 +1,7 @@
 library(testthat)
 library(JumbleCNV)
 
-# Counts of the fixture BAM against the baseline in tests/testthat/baseline/ (inst/scripts/make_test_baselines.R),
+# Counts of the fixture BAM against the baseline in tests/testthat/baseline/ (data-raw/make_test_baselines.R),
 # unchanged since 0.6.
 
 read_baseline <- function(name) {
