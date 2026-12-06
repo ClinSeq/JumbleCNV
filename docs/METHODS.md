@@ -344,8 +344,7 @@ content, so halving it halves them, and the score stays where it was.
 and over the four cancer types; it is read at the sample's fraction and type. With the areas missing (6.5) it is
 `NA` at every fraction.
 **What the score is.** An estimate of an independent classification of homologous-recombination status, trained
-against the CHORD strata of the development cohort. It is not a prediction of
-the outcome of any treatment.
+against the CHORD strata of the development cohort.
 
 **Development.** Fitted on whole genomes of the Hartwig Medical Database (DAR-523; one sample
 per donor; breast, ovary, pancreas, prostate), excluding microsatellite-unstable samples, for which the independent
@@ -361,8 +360,6 @@ measured areas scale with the fraction differs between platforms.
 
 **Limits.** The four types above are the types it was fitted for; a sample of another type has no column. The model
 was fitted on whole genomes, so a panel assay's noise and target density are not in its training.
-It is not a diagnostic output and no clinical claim attaches
-to it.
 
 The model is published as a file, `inst/extdata/jumble_hrd_model.json`, which `read_jumble_model_json()` refuses when
 its container or feature-set version is not one this package provides, or its digest does not match its content.
