@@ -214,7 +214,10 @@ prepare_cancergenes_summary <- function(targets) {
 
 #' Prepare SNP Data for Plotting
 #'
-#' Filter and map SNP data to targets
+#' Maps the heterozygous sites (`site_class == "het"`; without classes, sites with a ratio between 0.01 and 0.99 and
+#' 3 or more reads of each allele) to the bins, after dropping sites shallower than a fifth or deeper than ten times
+#' the sites' median depth. Per bin, `allele_ratio` and `DP` are those of its deepest site and `maf` is the median
+#' major share (`max(r, 1 - r)`) of its sites, then a running median over 9 bins.
 #'
 #' @param snp_table data.table with SNP data
 #' @param targets data.table to map SNPs to
@@ -229,34 +232,31 @@ prepare_snp_data <- function(snp_table, targets) {
     return(targets)
   }
 
-  # Prepare allele ratio column
   snp_table[, allele_ratio_use := allele_ratio]
   if (!is.null(snp_table$allele_ratio_corrected2)) {
     snp_table[, allele_ratio_use := allele_ratio_corrected2]
   }
-  
-  # Filter SNPs
-  snp_table <- snp_table[type != "other"][allele_ratio_use < .99][
-    allele_ratio_use > .01
-  ][RD > 2][AD > 2]
-  
-  median_dp <- median(snp_table$DP, na.rm = TRUE)
-  snp_table <- snp_table[DP > median_dp / 5][DP < median_dp * 10]
-  
-  # Map to targets
-  idx <- match(targets$bin, snp_table$bin)
-  targets[
-    !is.na(idx),
-    `:=`(
-      allele_ratio = snp_table$allele_ratio_use[idx[!is.na(idx)]],
-      DP = snp_table$DP[idx[!is.na(idx)]]
-    )
-  ]
-  
-  # Calculate MAF and smooth
-  targets[, maf := abs(allele_ratio - .5) + .5]
+
+  snp_table <- if ("site_class" %in% names(snp_table)) {
+    snp_table[site_class == "het"]
+  } else {
+    snp_table[allele_ratio_use < .99 & allele_ratio_use > .01 & RD > 2 & AD > 2]
+  }
+  snp_table <- snp_table[!is.na(bin) & !is.na(allele_ratio_use) & !is.na(DP)]
+  if (nrow(snp_table) == 0) {
+    return(targets)
+  }
+  median_dp <- median(snp_table$DP)
+  snp_table <- snp_table[DP > median_dp / 5 & DP < median_dp * 10]
+
+  per_bin <- snp_table[order(bin, -DP), .(allele_ratio = allele_ratio_use[1], DP = as.double(DP[1]),
+                                          maf = stats::median(pmax(allele_ratio_use, 1 - allele_ratio_use))), by = bin]
+  idx <- match(targets$bin, per_bin$bin)
+  hit <- !is.na(idx)
+  targets[hit, `:=`(allele_ratio = per_bin$allele_ratio[idx[hit]], DP = per_bin$DP[idx[hit]],
+                    maf = per_bin$maf[idx[hit]])]
   targets[!is.na(maf), maf := stats::runmed(maf, 9)]
-  
+
   targets
 }
 

@@ -103,3 +103,18 @@ test_that("the JumbleHRD plot takes its allele panel from the SNP table and leav
   without <- suppressWarnings(plot_hrd_sweep(tab, targets, NULL))
   expect_length(without$patches$plots, 0)
 })
+
+test_that("the plot's allele values per bin come from its heterozygous sites: the deepest site's ratio, the median major share", {
+  # nine bins, each with three heterozygous sites (ratios 0.3, 0.6 and 0.9; the 0.6 site deepest) and one
+  # homozygous site; bin 10 holds a heterozygous site under a deep loss of heterozygosity
+  snp <- data.table::data.table(bin = c(rep(1:9, each = 4), 10L),
+                                allele_ratio = c(rep(c(0.3, 0.6, 0.9, 0.995), 9), 0.995),
+                                DP = c(rep(c(100, 120, 110, 130), 9), 100),
+                                site_class = c(rep(c("het", "het", "het", "hom_alt"), 9), "het"))
+  snp[, `:=`(AD = round(allele_ratio * DP), RD = DP - round(allele_ratio * DP))]
+  out <- JumbleCNV:::prepare_snp_data(data.table::copy(snp), data.table::data.table(bin = 1:11))
+  expect_equal(out$allele_ratio, c(rep(0.6, 9), 0.995, NA))
+  expect_equal(out$DP, c(rep(120, 9), 100, NA))
+  expect_equal(out$maf[1:9], rep(0.7, 9))           # median of 0.7, 0.6 and 0.9; the homozygous site is left out
+  expect_true(is.na(out$maf[11]))
+})
