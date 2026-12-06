@@ -42,13 +42,25 @@ test_that("the hrd slot carries feature set 5: the areas per unit fraction, and 
   expect_false(any(c("local_gain", "local_loss", "focal_gain", "log_tdf") %in% spec$features))
 })
 
-test_that("a change of tumour content cancels: the constraint holds by construction", {
-  # the same tumour at half the content has half the areas; its score must not move
-  base <- variability_fixture()
-  s1 <- compute_jumble_hrd(base, fractions = 0.6)$Ovary
-  half <- data.table::data.table(var_gain = 60, var_loss = 45, var_focal_gain = 10, var_focal_loss = 7.5)
-  s2 <- compute_jumble_hrd(half, fractions = 0.3)$Ovary
-  expect_equal(s1, s2, tolerance = 0.02)
+test_that("halving the areas and the fraction together adds log((2 + area) / (1 + area)) to each area feature", {
+  # an area feature is log1p(area) - log(fraction) = log((1 + area) / fraction); at half the area and half the
+  # fraction it is log((2 + area) / fraction). Checked at areas of zero, where the term is log 2, at small areas and at
+  # large ones; the logit changes by the sum of the four terms, each multiplied by its area's coefficient.
+  areas <- c("var_gain", "var_loss", "var_focal_gain", "var_focal_loss")
+  feats <- paste0("z_", areas)
+  b <- JumbleCNV:::JUMBLE_HRD_COEFFICIENTS[feats]
+  logit <- function(p) log(p / (1 - p))
+  for (a in list(c(0, 0, 0, 0), c(2, 1, 0.5, 0.2), c(120, 90, 20, 15))) {
+    full <- data.table::as.data.table(as.list(setNames(a, areas)))
+    half <- data.table::as.data.table(as.list(setNames(a / 2, areas)))
+    term <- setNames(log((2 + a) / (1 + a)), feats)
+    f_full <- unlist(JumbleCNV:::jumble_hrd_features(full, 0.6, "Ovary")[feats])
+    f_half <- unlist(JumbleCNV:::jumble_hrd_features(half, 0.3, "Ovary")[feats])
+    expect_equal(f_half - f_full, term, tolerance = 1e-10, info = toString(a))
+    s_full <- compute_jumble_hrd(full, fractions = 0.6)$Ovary
+    s_half <- compute_jumble_hrd(half, fractions = 0.3)$Ovary
+    expect_equal(logit(s_half) - logit(s_full), sum(b * term), tolerance = 1e-10, info = toString(a))
+  }
   # the model has no separate fraction term
   expect_false("log_tdf" %in% names(JumbleCNV:::JUMBLE_HRD_COEFFICIENTS))
 })

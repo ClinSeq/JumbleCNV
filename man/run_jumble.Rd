@@ -33,10 +33,10 @@ run_jumble(
 
 \item{output_dir}{Directory to save results.}
 
-\item{snp_vcf}{Optional path to a VCF file with SNPs: a tumour VCF, or the germline VCF with the tumour genotyped
+\item{snp_vcf}{Optional path to a VCF file with SNPs: a tumor VCF, or the germline VCF with the tumor genotyped
 at its sites, together with \code{normal_sample}.}
 
-\item{somatic_vcf}{Optional path to a VCF file with somatic variants. The tumour's column is the one the
+\item{somatic_vcf}{Optional path to a VCF file with somatic variants. The tumor's column is the one the
 \code{##tumor_sample} header line names, else a column named \code{TUMOR}, else the only column, else the one
 matching the input's base name as for \code{snp_vcf}; otherwise the run stops. Records with more than one
 alternative allele are not used.}
@@ -54,14 +54,14 @@ data frame, or a fitted object evaluated through \code{predict()} (may need its 
 applied to the same features as JumbleHRD and written as \code{<sample>.custom_hrd.csv}, beside the bundled
 model's \code{<sample>.jumble_hrd.csv}.}
 
-\item{tumour_fraction}{Optional externally supplied tumour DNA fraction between 0 and 1;
+\item{tumour_fraction}{Optional externally supplied tumor DNA fraction between 0 and 1;
 the value is recorded in the manifest (\code{tumour_fraction_supplied}), and the score-sweep row nearest to it is
 flagged (\code{at_supplied_fraction}).}
 
 \item{normal_sample}{Optional name of the matched normal's column in \code{snp_vcf}; when given, SNP sites are
-classified from the normal (tumour-normal mode).}
+classified from the normal (tumor-normal mode).}
 
-\item{vcf_sample}{Optional exact name of the tumour's column in \code{snp_vcf}. Without it the tumour column is the
+\item{vcf_sample}{Optional exact name of the tumor's column in \code{snp_vcf}. Without it the tumor column is the
 only column; with \code{normal_sample} and two columns, the other one; otherwise the column matching the input's
 base name (extension removed) exactly, else by substring, else the column whose name the base name contains;
 when none or more than one column matches, or a named column is not in the VCF, the run stops. The column used
@@ -74,7 +74,7 @@ a reference without one uses the count of fragments up to 1,000 bp. For count fi
 BAM files, where pairs longer than 300 bp can lose the aligner's proper-pair flag in stretches of the genome
 and are then not counted. Stops when the query or a reference sample holds no \code{count_medium}.}
 
-\item{short_fragment_track}{If TRUE, also normalise the short-fragment count
+\item{short_fragment_track}{If TRUE, also normalize the short-fragment count
 (fragments <= 150 bp) into \code{log2_short}. A research option, off by
 default; when off, \code{<sample>.jumble.csv} carries none of the
 short-fragment columns. The primary signal is unaffected.}
@@ -89,7 +89,7 @@ file (\code{<prefix>.jumble.csv}, \code{<prefix>.png}, ...). The SNP VCF column 
 file name. Contributed by Sarath Murugan.}
 
 \item{gene_list}{Optional gene list: a data frame, or the path to a tab- or comma-separated file (see Details).
-Without one, no gene is labelled. Needs a reference with gene annotation.}
+Without one, no gene is labeled. Needs a reference with gene annotation.}
 
 \item{hotspot_list}{Optional hotspot list: a data frame, or the path to a tab- or comma-separated file (see
 Details). Without one, no somatic variant is flagged.}
@@ -110,7 +110,7 @@ A gene list and a hotspot list can be supplied by the user.
 \code{_ . -}). A symbol is placed on the reference's gene annotation through its Ensembl gene id, else its
 symbol, else a previous symbol. Listed genes whose exons a segment overlaps are written to the segment's
 \code{relevance} column as \code{SYMBOL} or \code{SYMBOL|label}; the label is the list's, not a call made by
-JumbleCNV. Listed genes are coloured and named in the plot, and their somatic variants labelled.
+JumbleCNV. Listed genes are colored and named in the plot, and their somatic variants labeled.
 
 \strong{Hotspot list.} Protein rows (\code{symbol}, \code{protein_start}, optionally \code{protein_end},
 \code{consequence} = \code{missense} or \code{inframe}, optionally an Ensembl \code{transcript}) name a

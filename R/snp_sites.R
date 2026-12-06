@@ -2,21 +2,22 @@
 # allelic pass of the segmentation (R/allelic.R) and the per-segment summaries for estimators outside Jumble.
 #
 # With a matched normal, the normal's genotype says which sites are heterozygous (Conpair's site definition). Without
-# one, the tumour's own allele ratios say it: a site is homozygous only when it sits inside the homozygous clusters'
-# own spread at 0 and 1; everything else is heterozygous, symmetrically, so that the imbalanced heterozygous sites of
+# one, the tumor's own allele ratios say it: a site is homozygous only when it sits inside the homozygous band at 0
+# and 1; everything else is heterozygous, symmetrically, so that the imbalanced heterozygous sites of
 # a loss of heterozygosity stay heterozygous.
 
-# Reads a site needs: of each allele where the tumour's own reads call it heterozygous (tumour-only input), in all
+# Reads a site needs: of each allele where the tumor's own reads call it heterozygous (tumor-only input), in all
 # where the genotype comes from the matched normal
 SNP_MIN_READS <- 3L
-# Tumour-only input: the homozygous clusters and the kind of input are read from sites at least this deep
+# Tumor-only input: the homozygous clusters and the kind of input are read from sites at least this deep
 SNP_BAND_MIN_DEPTH <- 20L
-# Tumour-only input: sites within this distance of 0 or 1 define the homozygous clusters, and a VCF where at least
+# Tumor-only input: sites within this distance of 0 or 1 define the homozygous clusters, and a VCF where at least
 # this share of the deep sites lies there is taken as unfiltered (homozygous sites present); otherwise it was filtered
 # to heterozygous sites upstream
 SNP_HOM_EDGE <- 0.02
 SNP_UNFILTERED_SHARE <- 0.05
-# The homozygous band: three spreads of the homozygous clusters, never narrower than SNP_HOM_EDGE nor wider than this
+# The homozygous band: three spreads of the sites at least SNP_BAND_MIN_DEPTH deep within this distance of 0 or 1,
+# never narrower than SNP_HOM_EDGE nor wider than this
 SNP_HOM_BAND_MAX <- 0.10
 SNP_HOM_SPREAD_MIN_SITES <- 50L
 
@@ -25,25 +26,26 @@ SNP_HOM_SPREAD_MIN_SITES <- 50L
 #' Adds `site_class` (`het`, `hom_alt`, `other`) to a SNP table and records the mode as attribute `snp_mode`
 #' (`tumour_normal`, `tumour_only`) and the kind of input as `snp_input`.
 #'
-#' **Tumour-normal** (`normal_AD`, `normal_RD` present, with depths or genotypes for the normal): the normal's genotype (`normal_GT`) decides; without a
+#' **Tumor-normal** (`normal_AD`, `normal_RD` present, with depths or genotypes for the normal): the normal's genotype (`normal_GT`) decides; without a
 #' genotype, the normal's allele ratio (0.2 to 0.8 heterozygous, 0.9 and above homozygous alternate, at depth 15).
-#' The tumour needs `r SNP_MIN_READS` reads at the site. `snp_input` is `normal_genotyped`.
+#' The tumor needs `r SNP_MIN_READS` reads at the site. `snp_input` is `normal_genotyped`.
 #'
-#' **Tumour-only**: a site is `het` only with `r SNP_MIN_READS` or more reads of each allele. The sites at least
+#' **Tumor-only**: a site is `het` only with `r SNP_MIN_READS` or more reads of each allele. The sites at least
 #' `r SNP_BAND_MIN_DEPTH` deep within `r SNP_HOM_EDGE` of 0 or 1 form the homozygous clusters. When they are at least
 #' `r SNP_UNFILTERED_SHARE` of the sites that deep the VCF is `unfiltered`: a site with `r SNP_MIN_READS` reads is
 #' `hom_alt` when its ratio is within the homozygous band of 1 and `other` when within it of 0, the band being three
-#' spreads (`mad` about the edge) of the clusters, between `r SNP_HOM_EDGE` and `r SNP_HOM_BAND_MAX`, and
-#' `r SNP_HOM_EDGE` when fewer than `r SNP_HOM_SPREAD_MIN_SITES` sites define it; a site between the bands is `het`.
+#' spreads (`mad` about the edge) of the sites at least `r SNP_BAND_MIN_DEPTH` deep within `r SNP_HOM_BAND_MAX` of 0
+#' or 1, between `r SNP_HOM_EDGE` and `r SNP_HOM_BAND_MAX`, and `r SNP_HOM_EDGE` when there are fewer than
+#' `r SNP_HOM_SPREAD_MIN_SITES` such sites; a site between the bands is `het`.
 #' Otherwise the VCF is `het_filtered` and every site with enough reads of each allele is `het`. A heterozygous site
-#' under loss of heterozygosity at a tumour DNA fraction near one shows too few reads of the lost allele, or lands in
-#' the band, and is lost; that is inherent to tumour-only input and is why the matched normal is preferred.
+#' under loss of heterozygosity at a tumor DNA fraction near one shows too few reads of the lost allele, or lands in
+#' the band, and is lost; that is inherent to tumor-only input and is why the matched normal is preferred.
 #'
 #' Every other site is `other`.
 #'
 #' @param snp_table SNP table with `allele_ratio`, `DP`, `AD`, `RD`; optionally `normal_AD`, `normal_RD`,
 #'   `normal_GT`.
-#' @param mode `"auto"` (tumour-normal when the normal has depths or genotypes), `"tumour_only"` or `"tumour_normal"`.
+#' @param mode `"auto"` (tumor-normal when the normal has depths or genotypes), `"tumour_only"` or `"tumour_normal"`.
 #' @return The table with `site_class`; attributes `snp_mode`, `snp_input`, `hom_band` (the band applied, `NA` when
 #'   none).
 #' @noRd
@@ -54,7 +56,7 @@ classify_snp_sites <- function(snp_table, mode = c("auto", "tumour_only", "tumou
     any(gsub("|", "/", as.character(s$normal_GT), fixed = TRUE) %in% c("0/0", "0/1", "1/0", "1/1"))
   has_normal <- all(c("normal_AD", "normal_RD") %in% names(s)) && (any(!is.na(s$normal_AD)) || normal_gt_usable)
   if (mode == "auto") mode <- if (has_normal) "tumour_normal" else "tumour_only"
-  if (mode == "tumour_normal" && !has_normal) stop("tumour-normal mode needs normal_AD and normal_RD", call. = FALSE)
+  if (mode == "tumour_normal" && !has_normal) stop('mode "tumour_normal" needs normal_AD and normal_RD', call. = FALSE)
   s[, site_class := "other"]
   read <- !is.na(s$DP) & s$DP >= SNP_MIN_READS
   deep <- !is.na(s$DP) & s$DP >= SNP_BAND_MIN_DEPTH

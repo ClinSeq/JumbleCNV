@@ -12,10 +12,9 @@
 jumble_hrd_cancer_types <- function() c("Breast", "Ovary", "Pancreas", "Prostate")
 
 # Features of the hrd slot, feature set version 5: for each within-arm variability area (R/cn_variability.R), the
-# log area per unit tumour DNA fraction, and the cancer type as indicator columns against Breast. There is no
-# separate fraction term: writing the fraction's coefficient as minus the sum of the area coefficients makes a
-# change of tumour content cancel identically, and that constraint is imposed here by the choice of features rather
-# than hoped for after fitting (see 6.6). Feature sets 2 to 4 are gone, so a model built for any of them is refused.
+# log area per unit tumor DNA fraction, and the cancer type as indicator columns against Breast. There is no
+# separate fraction term: the fraction enters the logit as minus the sum of the area coefficients times log(fraction)
+# (see 6.6). Feature sets 2 to 4 are gone, so a model built for any of them is refused.
 HRD_FEATURE_NAMES <- c(
   "z_var_gain", "z_var_loss", "z_var_focal_gain", "z_var_focal_loss",
   "type_Ovary", "type_Pancreas", "type_Prostate"
@@ -35,34 +34,34 @@ JUMBLE_HRD_COEFFICIENTS <- c(
   "type_Prostate"     = -0.809830471546
 )
 
-# Below this tumour DNA fraction the score is not reported: the areas carry too little signal to support one.
+# Below this tumor DNA fraction the score is not reported: the areas carry too little signal to support one.
 HRD_FRACTION_FLOOR <- 0.05
 
 # Below this fraction the score still orders samples but is not calibrated: a sample's own score falls steeply as
-# its tumour content drops. It is not corrected inside the package because the
+# its tumor content drops. It is not corrected inside the package because the
 # correction depends on the assay: how the measured areas scale with the fraction differs between platforms.
 HRD_CALIBRATION_FLOOR <- 0.10
 
 #' The bundled JumbleHRD model
 #'
 #' JumbleHRD is a logistic model of homologous-recombination deficiency from copy-number data alone: the four
-#' within-arm variability areas of \code{compute_cn_variability()}, the assumed tumour DNA fraction and the
+#' within-arm variability areas of \code{compute_cn_variability()}, the assumed tumor DNA fraction and the
 #' cancer type. It was trained on whole genomes against an independent classification of the samples and is
-#' evaluated here through \code{\link{predict_jumble_model}}, so no modelling package is needed at run time.
+#' evaluated here through \code{\link{predict_jumble_model}}, so no modeling package is needed at run time.
 #'
-#' The score is a probability between 0 and 1. Jumble reports it across the sweep of assumed tumour DNA fractions and
+#' The score is a probability between 0 and 1. Jumble reports it across the sweep of assumed tumor DNA fractions and
 #' across the cancer types.
 #'
 #' @section Training data:
 #' The model carries fitted coefficients only. All underlying data used to fit the JumbleHRD model that falls under access control is available from Hartwig Medical Database (https://doi.org/10.83228/hmdb-hg38) approved by the independent data access board of Hartwig Medical Foundation and shared under DAR-523. The clinical and genomic data stored in the Hartwig Medical Database are collected with consent for research and data linkage with the Netherlands Cancer Registry (NCR).
 #'
 #' @section Inputs and coefficients:
-#' The features are the log area per unit tumour DNA fraction for each of the four areas,
+#' The features are the log area per unit tumor DNA fraction for each of the four areas,
 #' \code{log1p(var_*) - log(fraction)}, and the cancer type as indicators against Breast; there is no separate
-#' fraction term, so the fraction enters as minus the sum of the four area coefficients (5.956) times its log, and a
-#' change of tumour content cancels by construction. The coefficients are in \code{R/hrd_model.R} and in the
-#' published file \code{inst/extdata/jumble_hrd_model.json} (\code{\link{read_jumble_model_json}}); the model's
-#' digest is \code{jumble_hrd_model()$digest}, recorded as \code{jumble_hrd_digest} in every run manifest.
+#' fraction term, so the fraction enters as minus the sum of the four area coefficients (5.956) times its log. The
+#' coefficients are in \code{R/hrd_model.R} and in the published file \code{inst/extdata/jumble_hrd_model.json}
+#' (\code{\link{read_jumble_model_json}}); the model's digest is \code{jumble_hrd_model()$digest}, recorded as
+#' \code{jumble_hrd_digest} in every run manifest.
 #'
 #' @section Training cohort:
 #' Fitted 2026-11-02 on whole genomes of breast, ovary, pancreas and prostate cancers against an independent
@@ -96,7 +95,7 @@ jumble_hrd_model <- function() {
 #' Builds the one-row feature frame the model expects from a variability table.
 #'
 #' @param variability One-row table from \code{compute_cn_variability()}.
-#' @param fraction Assumed tumour DNA fraction.
+#' @param fraction Assumed tumor DNA fraction.
 #' @param cancer_type One of \code{\link{jumble_hrd_cancer_types}}.
 #' @return A one-row data frame with the features of the model's feature set.
 #' @noRd
@@ -117,11 +116,11 @@ jumble_hrd_features <- function(variability, fraction, cancer_type) {
 
 #' The JumbleHRD score table
 #'
-#' The score over a sweep of assumed tumour DNA fractions and over the cancer types the model was trained for
+#' The score over a sweep of assumed tumor DNA fractions and over the cancer types the model was trained for
 #' (see \code{\link{jumble_hrd_model}}); it is read at the sample's fraction and cancer type.
 #'
 #' @param variability One-row table from \code{compute_cn_variability()}.
-#' @param fractions Assumed tumour DNA fractions, at least one, each in (0, 1] (default: 0.01 to 1.00 by 0.01, as the
+#' @param fractions Assumed tumor DNA fractions, at least one, each in (0, 1] (default: 0.01 to 1.00 by 0.01, as the
 #'   copy-number feature table).
 #' @param model Model container for slot \code{hrd} (default: the bundled \code{\link{jumble_hrd_model}}).
 #' @return A data.table with \code{fraction}, one column per cancer type (\code{NA} below a fraction of 0.05, and at
@@ -159,7 +158,7 @@ compute_jumble_hrd <- function(variability, fractions = seq_len(100) / 100, mode
 #' The feature frame for a sweep of fractions at one cancer type
 #'
 #' @param variability One-row table from \code{compute_cn_variability()}.
-#' @param fractions Assumed tumour DNA fractions.
+#' @param fractions Assumed tumor DNA fractions.
 #' @param cancer_type One of \code{\link{jumble_hrd_cancer_types}}.
 #' @return A data frame, one row per fraction, with the features of the \code{hrd} slot.
 #' @noRd
@@ -171,14 +170,14 @@ hrd_feature_grid <- function(variability, fractions, cancer_type) {
 #' Score of a Supplied Model
 #'
 #' Applies a model supplied through \code{run_jumble(hrd_model_file = )} to the same features as JumbleHRD, over the
-#' same sweep of assumed tumour DNA fractions and the same cancer types, and writes it as
+#' same sweep of assumed tumor DNA fractions and the same cancer types, and writes it as
 #' \code{<sample>.custom_hrd.csv}. The model may be a container for the \code{hrd} slot, a plain function of the
 #' feature data frame, or a fitted object evaluated through \code{predict()}. The score is reported as the model
 #' gives it; when an area is \code{NA} (no arm measured) the model is not called and the score is \code{NA}.
 #'
 #' @param variability One-row table from \code{compute_cn_variability()}.
 #' @param model The supplied model.
-#' @param fractions Assumed tumour DNA fractions.
+#' @param fractions Assumed tumor DNA fractions.
 #' @return A data.table with \code{fraction} and one column per cancer type, or \code{NULL} without a model.
 #' @noRd
 compute_custom_hrd <- function(variability, model, fractions = seq_len(100) / 100) {

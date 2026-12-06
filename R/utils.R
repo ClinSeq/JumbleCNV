@@ -138,7 +138,7 @@ subset_count_vectors <- function(counts, idx, ranges = FALSE) {
 #'
 #' Removes phantom background bins: spurious 1 Mb bins that span target regions.
 #'
-#' Two artefact types are handled:
+#' Two artifact types are handled:
 #' \enumerate{
 #'   \item Exact duplicate ranges (same start/end) -- kept once, duplicate removed.
 #'   \item Phantom grid -- large bins whose start offset (mod 1 Mb) matches a
@@ -150,7 +150,7 @@ subset_count_vectors <- function(counts, idx, ranges = FALSE) {
 #'
 #' @param counts Counts list object as returned by \code{count_reads}.
 #' @return Sanitized counts list, or the original list unchanged if no
-#'   artefacts are detected.
+#'   artifacts are detected.
 #' @importFrom GenomicRanges width findOverlaps seqnames start
 #' @importFrom S4Vectors queryHits subjectHits
 #' @noRd
@@ -216,7 +216,7 @@ sanitize_legacy_counts <- function(counts) {
   if (length(phantom_bg_local) > 0) {
     phantom_global <- which(bg_mask)[phantom_bg_local]
     message(sprintf(
-      "sanitize_legacy_counts: removing %d phantom background bins (strand-artefact grid).",
+      "sanitize_legacy_counts: removing %d phantom background bins (strand-artifact grid).",
       length(phantom_global)
     ))
     keep <- seq_along(gr)[-phantom_global]

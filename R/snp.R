@@ -26,7 +26,7 @@ sample_column_index <- function(vcf_names, sample_name) {
 
 #' Match and Subset VCF by Sample Name
 #'
-#' Selects the tumour's column of a multi-sample VCF by `sample_column_index()`, and stops when no single column
+#' Selects the tumor's column of a multi-sample VCF by `sample_column_index()`, and stops when no single column
 #' matches.
 #'
 #' @param vcf A VCF object.
@@ -38,8 +38,8 @@ match_vcf_sample <- function(vcf, sample_name = NULL) {
   if (length(vcf_names) <= 1) return(vcf)
   m <- sample_column_index(vcf_names, sample_name)
   if (is.na(m$ix)) {
-    stop("The SNP VCF has ", length(vcf_names), " sample columns and the tumour's cannot be chosen: ", m$why,
-         ". Name the tumour's column with vcf_sample, and the matched normal's with normal_sample.", call. = FALSE)
+    stop("The SNP VCF has ", length(vcf_names), " sample columns and the tumor's cannot be chosen: ", m$why,
+         ". Name the tumor's column with vcf_sample, and the matched normal's with normal_sample.", call. = FALSE)
   }
   message("Matched VCF sample column '", vcf_names[m$ix], "' to sample '", sample_name, "' ", m$how)
   vcf[, m$ix]
@@ -48,12 +48,12 @@ match_vcf_sample <- function(vcf, sample_name = NULL) {
 #' Extract and Filter SNP Table from VCF
 #'
 #' Filters a VCF for biallelic single-base substitutions and constructs a data.table containing allele depths, calculating allele
-#' ratios. The first sample column is the tumour. A second column, when present, is the matched normal:
+#' ratios. The first sample column is the tumor. A second column, when present, is the matched normal:
 #' its depths and genotype are carried as `normal_RD`, `normal_AD`, `normal_DP`, `normal_GT`. A
 #' population allele frequency is carried as `population_af` when the VCF holds one (`POPAF` of Mutect2, stored as
 #' the negative log10 frequency, or `MAX_AF` or `gnomAD_AF` in VEP's `CSQ` field); otherwise `NA`.
 #'
-#' @param vcf A VCF object with one (tumour) or two (tumour, normal) sample columns.
+#' @param vcf A VCF object with one (tumor) or two (tumor, normal) sample columns.
 #' @return A processed data.table containing SNP information.
 #' @importFrom VariantAnnotation alt ref geno
 #' @importFrom SummarizedExperiment rowRanges
@@ -97,7 +97,7 @@ extract_snp_table <- function(vcf) {
   # 4. Substitution type
   snp_table[, type := paste0(ref_allele, ">", alt_allele)]
   
-  # 5. Get read counts and calculate ratios (first column: tumour)
+  # 5. Get read counts and calculate ratios (first column: tumor)
   ad_list <- g$AD[, 1]
   snp_table$RD <- vapply(ad_list, function(x) as.integer(x[[1]]), integer(1))
   snp_table$AD <- vapply(ad_list, function(x) as.integer(x[[2]]), integer(1))
@@ -227,15 +227,15 @@ map_snps_to_bins <- function(snp_table, targets) {
 #'
 #' @param vcf_file Path to the VCF file.
 #' @param targets A data.table of target regions.
-#' @param sample_name Optional sample name to match in VCF columns (the tumour).
+#' @param sample_name Optional sample name to match in VCF columns (the tumor).
 #' @param normal_sample Optional name of the matched normal's column in the same VCF (the germline VCF with the
-#'   tumour genotyped at its sites); when given, the normal's
-#'   depths and genotype are carried along and the SNP evidence is in tumour-normal mode.
-#' @param vcf_sample Optional exact name of the tumour's column. Without it the tumour column is the only column; or,
+#'   tumor genotyped at its sites); when given, the normal's
+#'   depths and genotype are carried along and the SNP evidence is in tumor-normal mode.
+#' @param vcf_sample Optional exact name of the tumor's column. Without it the tumor column is the only column; or,
 #'   with \code{normal_sample} and two columns, the other one; or the single column matched to \code{sample_name}.
 #'   Otherwise, and when a named column is not in the VCF, processing stops.
 #' @return A data.table containing processed SNP information, or NULL if the VCF cannot be read or processed.
-#'   Attribute \code{vcf_sample} names the column used for the tumour.
+#'   Attribute \code{vcf_sample} names the column used for the tumor.
 #' @importFrom VariantAnnotation readVcf
 #' @importFrom stringr str_detect
 #' @noRd
@@ -259,7 +259,7 @@ process_snps <- function(vcf_file, targets, sample_name = NULL, normal_sample = 
   })
   if (is.null(vcf)) return(NULL)
 
-  # 3. The tumour column, and the normal column when named: a column that cannot be found stops the run
+  # 3. The tumor column, and the normal column when named: a column that cannot be found stops the run
   cols <- colnames(vcf)
   if (!is.null(normal_sample) && sum(cols == normal_sample) != 1) {
     stop("normal_sample '", normal_sample, "' is not a column of the SNP VCF", call. = FALSE)
@@ -273,7 +273,7 @@ process_snps <- function(vcf_file, targets, sample_name = NULL, normal_sample = 
     colnames(match_vcf_sample(vcf, sample_name))
   }
   if (!is.null(normal_sample)) {
-    if (tumour_col == normal_sample) stop("the tumour and normal columns of the SNP VCF are the same", call. = FALSE)
+    if (tumour_col == normal_sample) stop("the tumor and normal columns of the SNP VCF are the same", call. = FALSE)
     vcf <- vcf[, c(tumour_col, normal_sample)]
   } else {
     vcf <- vcf[, tumour_col]

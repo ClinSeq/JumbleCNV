@@ -14,7 +14,7 @@ option_list <- list(
     ),
     make_option(c("-b", "--bam"),
         type = "character", default = NULL,
-        help = "Input BAM file (sorted and indexed)", metavar = "FILE"
+        help = "Input BAM file", metavar = "FILE"
     ),
     make_option(c("-c", "--cores"),
         type = "integer", default = 1,

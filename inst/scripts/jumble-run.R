@@ -45,11 +45,11 @@ option_list <- list(
     ),
     make_option("--vcf-sample",
         type = "character", default = NULL,
-        help = "Exact name of the tumour's column in the SNP VCF (optional)", metavar = "NAME"
+        help = "Exact name of the tumor's column in the SNP VCF (optional)", metavar = "NAME"
     ),
     make_option("--short-fragment-track",
         action = "store_true", default = FALSE,
-        help = "Also normalise the short-fragment count (≤150bp) into log2_short. Research option, off by default."
+        help = "Also normalize the short-fragment count (≤150bp) into log2_short. Research option, off by default."
     ),
     make_option(c("-p", "--prefix"),
         type = "character", default = NULL,
@@ -57,7 +57,7 @@ option_list <- list(
     ),
     make_option("--gene-list",
         type = "character", default = NULL,
-        help = "Gene list (tab- or comma-separated; see ?run_jumble) whose genes are labelled (optional)", metavar = "FILE"
+        help = "Gene list (tab- or comma-separated; see ?run_jumble) whose genes are labeled (optional)", metavar = "FILE"
     ),
     make_option("--hotspot-list",
         type = "character", default = NULL,

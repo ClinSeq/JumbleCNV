@@ -4,9 +4,10 @@
 #' 5 Mb Bins of the Copy-Number Features
 #'
 #' The multi-scale binning that \code{\link{compute_cn_variability}} measures on:
-#' target log2 aggregated to 1 Mb bins and re-averaged by segment, mapped to 5 Mb bins from the arm definitions
-#' (centromeric bins dropped, median per bin), with the arm median and the 25 Mb running median (five bins) within
-#' each chromosome.
+#' the log2 of target and background bins reduced to 1 Mb medians, each replaced by the median of its segment's 1 Mb
+#' values, mapped to 5 Mb bins from the arm definitions (centromeric bins and bins with no value dropped, median per
+#' bin), with the arm median and the running median of five within each chromosome (the chromosome median on fewer
+#' than five bins).
 #'
 #' @param targets Targets data.table with \code{chromosome}, \code{start}, \code{end}, \code{log2} and \code{segment}.
 #' @param snps Must be \code{NULL}.

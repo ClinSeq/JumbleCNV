@@ -20,9 +20,9 @@ knitr::opts_chunk$set(
 
 # Introduction
 
-**JumbleCNV** estimates copy number from short-read sequencing of targeted gene panels and whole genomes. It counts read fragments in bins, builds a reference from normal samples, normalises a sample against it, segments the profile and, with a germline SNP VCF, adds allele ratios. Every run writes the segments, the bin-level values, quality-control metrics, within-arm copy-number variability and the JumbleHRD score table, and draws a genome plot.
+**JumbleCNV** estimates copy number from short-read sequencing of targeted gene panels and whole genomes. It counts read fragments in bins, builds a reference from normal samples, normalizes a sample against it, segments the profile and, with a germline SNP VCF, adds allele ratios. Every run writes the segments, the bin-level values, quality-control metrics, within-arm copy-number variability and the JumbleHRD score table, and draws a genome plot.
 
-This vignette runs the whole workflow on the synthetic data bundled with the package: a BAM file, five normal samples and a SNP VCF on a small panel of eight genes on chromosomes 1 and 2, with copy-number events planted at a known tumour fraction (`inst/testdata/README.md`). It needs no network access.
+This vignette runs the whole workflow on the synthetic data bundled with the package: a BAM file, five normal samples and a SNP VCF on a small panel of eight genes on chromosomes 1 and 2, with copy-number events planted at a known tumor fraction (`inst/testdata/README.md`). It needs no network access.
 
 ## Installation
 
@@ -44,7 +44,7 @@ dir.create(work_dir)
 
 ## 1. Count fragments
 
-`generate_counts()` counts the fragments of a BAM file in bins: for a panel, the target regions (a BED file or a `GRanges`) split into bins of about 200 bp, plus background bins between them; for whole-genome sequencing, bins of a fixed size (`wgs_bin_size`, 10 kb recommended). The tumour sample here is the bundled BAM file.
+`generate_counts()` counts the fragments of a BAM file in bins: for a panel, the target regions (a BED file or a `GRanges`) split into bins of about 200 bp, plus background bins between them; for whole-genome sequencing, bins of a fixed size (`wgs_bin_size`, 10 kb recommended). The tumor sample here is the bundled BAM file.
 
 ```{r count}
 bam_file <- system.file("extdata", "test_sample.bam", package = "JumbleCNV")
@@ -85,7 +85,7 @@ reference <- build_reference(
 
 ## 3. Run the analysis
 
-`run_jumble()` takes a count file (or a BAM file, counted first), the reference and, optionally, a germline SNP VCF for allele ratios, a somatic VCF whose variants are drawn on the plot, a gene list whose genes are labelled and a hotspot list whose variants are flagged (formats in `?run_jumble`, Details). The list here holds the genes of the events planted in the synthetic sample, labelled by direction:
+`run_jumble()` takes a count file (or a BAM file, counted first), the reference and, optionally, a germline SNP VCF for allele ratios, a somatic VCF whose variants are drawn on the plot, a gene list whose genes are labeled and a hotspot list whose variants are flagged (formats in `?run_jumble`, Details). The list here holds the genes of the events planted in the synthetic sample, labeled by direction:
 
 ```{r gene-list}
 truth <- read.delim(file.path(testdata_dir, "truth", "planted_events.tsv"))
@@ -147,7 +147,7 @@ knitr::include_graphics(file.path(out_dir, "test_sample_1.png"))
 list.files(out_dir)
 ```
 
-`<sample>.qc.csv` holds the quality-control metrics, `<sample>.cn_variability.csv` the within-arm copy-number variability, and `<sample>.jumble_hrd.csv` the JumbleHRD score over a range of assumed tumour DNA fractions and the cancer types the model was trained for. The table is read at the sample's tumour fraction and cancer type (`?jumble_hrd_model`).
+`<sample>.qc.csv` holds the quality-control metrics, `<sample>.cn_variability.csv` the within-arm copy-number variability, and `<sample>.jumble_hrd.csv` the JumbleHRD score over a range of assumed tumor DNA fractions and the cancer types the model was trained for. The table is read at the sample's tumor fraction and cancer type (`?jumble_hrd_model`).
 
 ```{r hrd}
 results$hrd[results$hrd$fraction %in% c(0.3, 0.6, 0.9), ]
@@ -155,12 +155,12 @@ results$hrd[results$hrd$fraction %in% c(0.3, 0.6, 0.9), ]
 
 ## Command line
 
-The scripts in `system.file("scripts", package = "JumbleCNV")` run the same steps from the shell:
+The scripts in `system.file("scripts", package = "JumbleCNV")` run the same steps from the shell, with that directory on your `PATH`:
 
 ```bash
-Rscript jumble-count.R -t targets.bed -b sample.bam
-Rscript jumble-reference.R -i reference_counts_dir/ -o reference.RDS
-Rscript jumble-run.R -r reference.RDS -b tumor_sample.bam -v tumor_sample_germline_snps.vcf.gz
+jumble-count.R -t targets.bed -b sample.bam
+jumble-reference.R -i reference_counts_dir/ -o reference.RDS
+jumble-run.R -r reference.RDS -b tumor_sample.bam -v tumor_sample_germline_snps.vcf.gz
 ```
 
 # Citation

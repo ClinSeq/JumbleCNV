@@ -23,7 +23,7 @@
 #'   `|tlen|`. A fragment is counted
 #'   in every bin containing its midpoint, whether or not the read itself overlaps the bin.
 #'
-#' @param bam_file Path to an indexed BAM file.
+#' @param bam_file Path to a BAM file.
 #' @param ranges `GRanges` of bins; counts are returned in this order. Every sequence name must be present in the BAM
 #'   header.
 #' @param tlen_windows List of `c(lo, hi)` template-length windows (inclusive) with unique, non-empty names; each

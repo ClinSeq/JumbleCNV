@@ -24,7 +24,7 @@ load_reference_data <- function(reference_file, annotation_mode = "auto") {
 load_or_generate_counts <- function(bam_file, reference, output_dir) {
   # Check if input is pre-computed counts
   if (grepl("\\.(RDS|tsv|tsv\\.gz)$", bam_file, ignore.case = TRUE)) {
-    # pre-computed counts of any released shape: read_counts() repairs legacy artefacts, matches chromosome names,
+    # pre-computed counts of any released shape: read_counts() repairs legacy artifacts, matches chromosome names,
     # reorders to the reference and refuses a different kind of count
     counts <- read_counts(bam_file, reference)
   } else {
@@ -633,16 +633,16 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
 #' @param bam_file Path to the input BAM file.
 #' @param reference_file Path to the reference RDS file.
 #' @param output_dir Directory to save results.
-#' @param snp_vcf Optional path to a VCF file with SNPs: a tumour VCF, or the germline VCF with the tumour genotyped
+#' @param snp_vcf Optional path to a VCF file with SNPs: a tumor VCF, or the germline VCF with the tumor genotyped
 #'   at its sites, together with \code{normal_sample}.
 #' @param normal_sample Optional name of the matched normal's column in \code{snp_vcf}; when given, SNP sites are
-#'   classified from the normal (tumour-normal mode).
-#' @param vcf_sample Optional exact name of the tumour's column in \code{snp_vcf}. Without it the tumour column is the
+#'   classified from the normal (tumor-normal mode).
+#' @param vcf_sample Optional exact name of the tumor's column in \code{snp_vcf}. Without it the tumor column is the
 #'   only column; with \code{normal_sample} and two columns, the other one; otherwise the column matching the input's
 #'   base name (extension removed) exactly, else by substring, else the column whose name the base name contains;
 #'   when none or more than one column matches, or a named column is not in the VCF, the run stops. The column used
 #'   is recorded in the manifest (\code{snp_vcf_sample}).
-#' @param somatic_vcf Optional path to a VCF file with somatic variants. The tumour's column is the one the
+#' @param somatic_vcf Optional path to a VCF file with somatic variants. The tumor's column is the one the
 #'   \code{##tumor_sample} header line names, else a column named \code{TUMOR}, else the only column, else the one
 #'   matching the input's base name as for \code{snp_vcf}; otherwise the run stops. Records with more than one
 #'   alternative allele are not used.
@@ -655,7 +655,7 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
 #'   data frame, or a fitted object evaluated through \code{predict()} (may need its fitting package). It is
 #'   applied to the same features as JumbleHRD and written as \code{<sample>.custom_hrd.csv}, beside the bundled
 #'   model's \code{<sample>.jumble_hrd.csv}.
-#' @param tumour_fraction Optional externally supplied tumour DNA fraction between 0 and 1;
+#' @param tumour_fraction Optional externally supplied tumor DNA fraction between 0 and 1;
 #'   the value is recorded in the manifest (`tumour_fraction_supplied`), and the score-sweep row nearest to it is
 #'   flagged (`at_supplied_fraction`).
 #' @param exclude_long_fragments If \code{TRUE}, the count of fragments of up to 300 bp (\code{count_medium}) is
@@ -664,7 +664,7 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
 #'   a reference without one uses the count of fragments up to 1,000 bp. For count files made from consensus-read
 #'   BAM files, where pairs longer than 300 bp can lose the aligner's proper-pair flag in stretches of the genome
 #'   and are then not counted. Stops when the query or a reference sample holds no \code{count_medium}.
-#' @param short_fragment_track If TRUE, also normalise the short-fragment count
+#' @param short_fragment_track If TRUE, also normalize the short-fragment count
 #'   (fragments <= 150 bp) into \code{log2_short}. A research option, off by
 #'   default; when off, \code{<sample>.jumble.csv} carries none of the
 #'   short-fragment columns. The primary signal is unaffected.
@@ -676,7 +676,7 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
 #'   "none" always runs without annotation; "embedded" requires embedded
 #'   annotation in the reference.
 #' @param gene_list Optional gene list: a data frame, or the path to a tab- or comma-separated file (see Details).
-#'   Without one, no gene is labelled. Needs a reference with gene annotation.
+#'   Without one, no gene is labeled. Needs a reference with gene annotation.
 #' @param hotspot_list Optional hotspot list: a data frame, or the path to a tab- or comma-separated file (see
 #'   Details). Without one, no somatic variant is flagged.
 #' @param ... Additional arguments.
@@ -688,7 +688,7 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
 #' \code{_ . -}). A symbol is placed on the reference's gene annotation through its Ensembl gene id, else its
 #' symbol, else a previous symbol. Listed genes whose exons a segment overlaps are written to the segment's
 #' \code{relevance} column as \code{SYMBOL} or \code{SYMBOL|label}; the label is the list's, not a call made by
-#' JumbleCNV. Listed genes are coloured and named in the plot, and their somatic variants labelled.
+#' JumbleCNV. Listed genes are colored and named in the plot, and their somatic variants labeled.
 #'
 #' \strong{Hotspot list.} Protein rows (\code{symbol}, \code{protein_start}, optionally \code{protein_end},
 #' \code{consequence} = \code{missense} or \code{inframe}, optionally an Ensembl \code{transcript}) name a
@@ -788,7 +788,7 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
       reference$samples <- reference$samples[-match_idx]
     }
     if (length(reference$allcounts) < 2) {
-      stop(sprintf("The reference holds %d sample(s) other than the query; normalisation needs at least two.",
+      stop(sprintf("The reference holds %d sample(s) other than the query; normalization needs at least two.",
                    length(reference$allcounts)), call. = FALSE)
     }
   }
@@ -800,7 +800,7 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
   # 4. Reference PCA
   message("Computing reference PCA...")
   if (isTRUE(short_fragment_track)) {
-    message("Normalising the short-fragment track (research option).")
+    message("Normalizing the short-fragment track (research option).")
   }
   ref_pca <- compute_reference_pca(reference, exclude_long_fragments = exclude_long_fragments,
                                    short_fragment_track = short_fragment_track)

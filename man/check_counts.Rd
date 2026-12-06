@@ -16,7 +16,7 @@ An object of class \code{jumble_counts_check} (a list) with a print method.
 }
 \description{
 Reports the shape of a counts object (which released variant it resembles, fields present and missing, known
-artefacts) and, when a reference is given, whether it can be used with that reference. Nothing is changed; see
+artifacts) and, when a reference is given, whether it can be used with that reference. Nothing is changed; see
 \code{\link[=read_counts]{read_counts()}} for the repairs it describes.
 }
 \examples{

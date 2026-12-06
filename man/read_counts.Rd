@@ -19,7 +19,7 @@ The counts object in current shape, with the \code{\link[=check_counts]{check_co
 \description{
 One entry point for counts written by any JumbleCNV version, as \code{.counts.RDS} or as the pipeline-neutral
 \code{.counts.tsv[.gz]} format. Every historical variant is brought to the current shape without changing a count:
-legacy artefacts are removed (exact-duplicate and phantom background bins), chromosome names are matched to the
+legacy artifacts are removed (exact-duplicate and phantom background bins), chromosome names are matched to the
 reference's style, bins are reordered to the reference, \code{count_source} defaults to \code{"fragment_midpoint"}. Reading
 stops if the counts' kind differs from the reference's, because kinds are never mixed.
 }

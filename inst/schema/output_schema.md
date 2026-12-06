@@ -34,10 +34,10 @@ Two columns `item`, `value`; one row per item. Base names only, never paths.
 | `hrd_model_file` | base name or `NA` |
 | `hrd_model_digest` | digest of the model container when the file held a `jumble_model` (see `?read_jumble_model`), else `NA` |
 | `jumble_hrd_digest` | digest of the bundled JumbleHRD model that produced `<sample>.jumble_hrd.csv` |
-| `tumour_fraction_supplied` | the externally supplied tumour DNA fraction passed to `run_jumble()`, else `NA` |
+| `tumour_fraction_supplied` | the externally supplied tumor DNA fraction passed to `run_jumble()`, else `NA` |
 | `normal_sample`, `snp_mode` | the matched normal's VCF column when given; `tumour_only` or `tumour_normal`, `NA` without SNPs |
-| `snp_input` | what the SNP VCF held: `normal_genotyped` (a matched normal), `unfiltered` (homozygous sites present) or `het_filtered` (filtered to heterozygous sites upstream, inferred from the tumour's ratios); `NA` without SNPs |
-| `snp_vcf_sample` | the SNP VCF column read as the tumour (`NA` without a SNP VCF) |
+| `snp_input` | what the SNP VCF held: `normal_genotyped` (a matched normal), `unfiltered` (homozygous sites present) or `het_filtered` (filtered to heterozygous sites upstream, inferred from the tumor's ratios); `NA` without SNPs |
+| `snp_vcf_sample` | the SNP VCF column read as the tumor (`NA` without a SNP VCF) |
 | `annotation_mode`, `correction`, `segmentation_alpha`, `exclude_long_fragments`, `short_fragment_track` | parameters as run (`exclude_long_fragments` as applied, whether given or taken from the reference; `short_fragment_track` a research option, `FALSE` by default) |
 | `r_version`, `run_time` | R version string; run time in ISO 8601 with offset |
 
@@ -48,7 +48,7 @@ One row per bin of the reference's bin definition (target and background bins), 
 | column | meaning |
 |---|---|
 | `bin` | bin index in the reference template (1-based) |
-| `seqnames`, `start`, `end` | the bin's range; `seqnames` named as in the reference (with `chr` when the bins were counted from a BAM named so) |
+| `seqnames`, `start`, `end` | the bin's range; `seqnames` named as in the first count file the reference was built from (`1` or `chr1`) |
 | `is_target` | `TRUE` for a target (on-panel) bin, `FALSE` for a background bin |
 | `type` | `target`, `exonic` (target bin overlapping an annotated exon), `tiled` (tiled region) or `background` |
 | `chromosome` | chromosome |
@@ -58,21 +58,21 @@ One row per bin of the reference's bin definition (target and background bins), 
 | `gc` | GC fraction of the bin |
 | `count` | fragment-midpoint count (|TLEN| ≤ 1000, or ≤ 300 when long fragments are excluded) |
 | `band` | cytoband (annotation; empty without) |
-| `backbone_weight` | weight of the bin in the backbone-median centring, in the joint reference fit and in the quality measures: 25 / n for a gene of n > 25 bins, 0 on X and Y, else 1 (`docs/METHODS.md` 4.2, 4.5, 8.2, 8.4) |
-| `log2` | normalised log2 ratio; `NA` for bins excluded by the reference |
+| `backbone_weight` | weight of the bin in the backbone-median centering, in the joint reference fit and in the quality measures: 25 / n for a gene of n > 25 bins, 0 on X and Y, else 1 (`docs/METHODS.md` 4.2, 4.5, 8.2, 8.4) |
+| `log2` | normalized log2 ratio; `NA` for bins excluded by the reference |
 | `segment` | segment number (see `.cns`); `NA` for a bin in no segment |
 | `smooth_log2` | running median of `log2` (k = 7) within the chromosome |
 
 With `short_fragment_track = TRUE` (a research option) the short fragments (|TLEN| ≤ 150) get their own columns:
 `count_short` after `count`, `refmedian_short` (the reference median log ratio of the bin's short fragments) and
-`rawLR_short` (their log2 count centred on the sample's backbone median) after `backbone_weight`, and `log2_short`
-(their normalised log2 ratio) after `log2`.
+`rawLR_short` (their log2 count centered on the sample's backbone median) after `backbone_weight`, and `log2_short`
+(their normalized log2 ratio) after `log2`.
 
 ## `<sample>.cns`: segments
 
 Tab-separated, one row per segment. A segment ends where the log ratios change (circular binary
 segmentation), where the allelic imbalance of the heterozygous sites changes (the allelic pass, `docs/METHODS.md`
-5.3; no piece under 5 Mb), or where two consecutive bin centres are 5 Mb or more apart.
+5.3; no piece under 5 Mb), or where two consecutive bin centers are 5 Mb or more apart.
 
 | column | meaning |
 |---|---|
@@ -124,7 +124,7 @@ column read is `snp_vcf_sample` in the manifest.
 | `allele_ratio` | `AD / DP` |
 | `population_af` | population allele frequency from the VCF when present, else `NA` |
 | `bin` | bin index the SNP falls in (`bin` of `<sample>.jumble.csv`) |
-| `site_class` | `het`, `hom_alt`, `other` (see `?classify_snp_sites`: the tumour-only classes are symmetric and a site is homozygous only within the homozygous clusters' own spread of 0 or 1) |
+| `site_class` | `het`, `hom_alt`, `other` (`docs/METHODS.md` 8.5: the tumor-only classes are symmetric and a site is homozygous only within the homozygous band of 0 or 1) |
 | `normal_RD`, `normal_AD`, `normal_GT` | with a matched normal: its reference and alternate read depth and genotype, from which `site_class` comes |
 
 ## `<sample>.qc.csv`: quality metrics
@@ -147,9 +147,9 @@ and X that the build gives at least three bins, whatever the assay).
 
 ## `<sample>.jumble_hrd.csv`: the JumbleHRD score
 
-CSV, one row per assumed tumour DNA fraction `fraction` (0.01 to 1.00), on every run: one column per cancer type the
+CSV, one row per assumed tumor DNA fraction `fraction` (0.01 to 1.00), on every run: one column per cancer type the
 model was fitted for (`Breast`, `Ovary`, `Pancreas`, `Prostate`), each a probability between 0 and 1, or `NA` below a
-tumour DNA fraction of 0.05, where the areas cannot support a score, and at every fraction when the areas are `NA`
+tumor DNA fraction of 0.05, where the areas cannot support a score, and at every fraction when the areas are `NA`
 (no arm measured); `calibrated` (`FALSE` below a fraction of 0.10,
 where the score still orders samples but is on a lower scale — see
 `docs/METHODS.md` 6.6); and `at_supplied_fraction` (`TRUE` on the row nearest an externally supplied
@@ -158,16 +158,16 @@ and its limits are in `docs/METHODS.md` 6.6.
 
 ## `<sample>.custom_hrd.csv`: a supplied model's score (with `hrd_model_file`)
 
-CSV: one row per assumed tumour DNA fraction, one column per cancer type, and `at_supplied_fraction`, as in
+CSV: one row per assumed tumor DNA fraction, one column per cancer type, and `at_supplied_fraction`, as in
 `<sample>.jumble_hrd.csv` but without `calibrated` and without the floor at 0.05. The model supplied through `run_jumble(hrd_model_file = )` is applied to the same
-features as JumbleHRD; a model that uses only some of them gives the same value in every type column. The score is
+features as JumbleHRD; a model that uses none of `type_Ovary`, `type_Pancreas` and `type_Prostate` gives the same value in every type column. The score is
 reported as the model gives it, with no scaling; `NA` when the areas are `NA`.
 
 ## Plots
 
 `<sample>.png` (genome overview) and `<sample>.jumble_hrd.png` (the JumbleHRD score curves, with the allele-ratio
 scatter beside them when a SNP VCF was given). The allele-ratio scatters carry the curves the common copy states
-trace as the tumour DNA fraction runs from 0 to 1, with a tick every 0.1, for reading a fraction off by eye; the
+trace as the tumor DNA fraction runs from 0 to 1, with a tick every 0.1, for reading a fraction off by eye; the
 sweep marks a supplied fraction. Not part of the schema.
 
 ## `<input>.counts.RDS` (with a BAM input)

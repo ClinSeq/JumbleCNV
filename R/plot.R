@@ -266,7 +266,7 @@ prepare_snp_data <- function(snp_table, targets) {
 #'
 #' @param somatic_table data.table with somatic variants
 #' @param targets data.table to map to
-#' @param gene_symbols Names of the listed genes (`gene_list_names()`); without them no variant is labelled
+#' @param gene_symbols Names of the listed genes (`gene_list_names()`); without them no variant is labeled
 #' @return List with somatic_plot and somatic_labels data.tables
 #' @noRd
 prepare_somatic_data <- function(somatic_table, targets, gene_symbols = character(0)) {
@@ -961,7 +961,7 @@ check_hrd_score_table <- function(tab) {
 
 #' Plot the JumbleHRD Score
 #'
-#' The score against the assumed tumour DNA fraction, one line per cancer type the model was fitted for (ovary
+#' The score against the assumed tumor DNA fraction, one line per cancer type the model was fitted for (ovary
 #' is drawn heavier).
 #'
 #' @param hrd_table Table from \code{\link{compute_jumble_hrd}}.
@@ -985,7 +985,7 @@ plot_jumble_hrd <- function(hrd_table, title = NULL, subtitle = NULL) {
                                  linewidth = cancer_type == "Ovary")) +
     ggplot2::geom_line() +
     ggplot2::scale_linewidth_manual(values = c(`FALSE` = 0.7, `TRUE` = 1.4), guide = "none") +
-    scale_x_continuous(name = "Assumed tumour DNA fraction", breaks = seq(0, 1, .05),
+    scale_x_continuous(name = "Assumed tumor DNA fraction", breaks = seq(0, 1, .05),
                        minor_breaks = seq(0, 1, .01), labels = as.character(seq(0, 1, .05))) +
     ggplot2::scale_y_continuous(name = "JumbleHRD score", limits = c(0, 1)) +
     ggplot2::labs(title = title, subtitle = subtitle, colour = NULL) +
@@ -1141,7 +1141,7 @@ plot_results <- function(targets, segments, reference = NULL, snp_table = NULL,
 #'
 #' Two panels, or the second alone when the sample has no allele data:
 #' 1. Smoothed corrected depth against the major allele ratio (left)
-#' 2. The score against the assumed tumour DNA fraction (right)
+#' 2. The score against the assumed tumor DNA fraction (right)
 #'
 #' @param hrd_table JumbleHRD score table (\code{\link{compute_jumble_hrd}}).
 #' @param targets Processed targets (with smooth_log2, label and selected_genes).
@@ -1242,9 +1242,9 @@ plot_hrd_sweep <- function(hrd_table, targets, output_file, title = "JumbleHRD",
 
 #' Loci of the Common Copy States on the Depth Against Allele-Ratio Panel
 #'
-#' Jumble centres a sample on the backbone-weighted median of its bins (4.2), so depth 1 is the sample's modal copy
-#' number psi, not two copies. For a tumour DNA fraction f and a normal of two copies (one of each allele), a
-#' segment of tumour copy state (a major, b minor) then has depth ratio
+#' Jumble centers a sample on the backbone-weighted median of its bins (4.2), so depth 1 is the sample's modal copy
+#' number psi, not two copies. For a tumor DNA fraction f and a normal of two copies (one of each allele), a
+#' segment of tumor copy state (a major, b minor) then has depth ratio
 #' `(f (a + b) + 2 (1 - f)) / (f psi + 2 (1 - f))` and major allele ratio
 #' `(f a + (1 - f)) / (f (a + b) + 2 (1 - f))`. Each state traces a curve on the panel as f runs from 0 to 1, one
 #' set of curves per modal copy number, and the fraction can be read off where a sample's clusters fall: at psi = 2
@@ -1273,7 +1273,7 @@ copy_state_loci <- function(modal_copies = c(2, 3, 4)) {
 #' Add the Copy-State Loci to a Depth Against Allele-Ratio Plot
 #' @param p A ggplot with depth on x and major allele ratio on y.
 #' @return The plot with one set of curves per modal copy number (2 purple, 3 teal, 4 orange), a tick every 0.1 of
-#'   fraction, the state labelled at 0.5, and a caption saying so.
+#'   fraction, the state labeled at 0.5, and a caption saying so.
 #' @noRd
 add_copy_state_loci <- function(p) {
   loci <- copy_state_loci()
@@ -1290,7 +1290,7 @@ add_copy_state_loci <- function(p) {
     ggplot2::geom_text(data = labels, ggplot2::aes(x = depth, y = maf, label = state, colour = colour),
                        size = 2.4, hjust = -0.2, vjust = -0.3, inherit.aes = FALSE) +
     ggplot2::scale_colour_identity() +
-    ggplot2::labs(caption = paste0("Copy states (major+minor), a tick every 0.1 of tumour DNA fraction, labelled at 0.5;\n",
+    ggplot2::labs(caption = paste0("Copy states (major+minor), a tick every 0.1 of tumor DNA fraction, labeled at 0.5;\n",
                                    "depth 1 is the modal copy number: 2 (purple), 3 (teal), 4 (orange).")) +
     ggplot2::theme(plot.caption = ggplot2::element_text(size = 7, hjust = 0, colour = "grey30"))
 }

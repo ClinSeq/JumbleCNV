@@ -71,6 +71,7 @@ test_that("noise beyond the floor is the scatter added to the counts, in the sam
   # Gaussian scatter of 0.10 in log2 gives a MAPD of 0.6745 * sqrt(2) * 0.10, linearised
   expect_equal(qc$noise_residual, 2^(0.6745 * sqrt(2) * 0.10) - 1, tolerance = 0.2)
   expect_equal(noise_beyond(0.05, 0.05), 0)
+  expect_equal(noise_beyond(0.03, 0.05), 0)
   expect_equal(noise_beyond(0.05, 0.03), sqrt(0.05^2 - 0.03^2), tolerance = 1e-3)
   expect_true(is.na(noise_beyond(NA_real_, 0.03)))
 })

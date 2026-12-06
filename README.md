@@ -2,7 +2,7 @@
 
 **Copy Number Analysis of Short Read Sequencing Data**
 
-JumbleCNV is an R package for copy number analysis, offering functions for counting reads, building reference panels, and calling copy number alterations (CNA). It supports both Targeted Sequencing (gene panels) and Whole Genome Sequencing (WGS).
+JumbleCNV is an R package for copy number analysis, offering functions for counting reads, building reference panels, and segmenting normalized log2 copy number ratios. It supports both Targeted Sequencing (gene panels) and Whole Genome Sequencing (WGS).
 
 *   **[NEWS](NEWS.md)**: Changelog.
 *   **[Methods](docs/METHODS.md)**: Detailed algorithmic methods documentation.
@@ -12,10 +12,10 @@ JumbleCNV is an R package for copy number analysis, offering functions for count
 
 ## Features
 
-*   **Copy Number Calling**: Segmented copy number plotting and calling.
+*   **Copy Number Segmentation**: Normalized and segmented log2 copy number ratios, and copy number plots.
 *   **SNP evidence**: site classes and population frequencies per SNP, and the allelic imbalance per segment.
 *   **JumbleHRD**: A bundled copy-number estimate of homologous-recombination deficiency, reported as a score over
-    assumed tumour DNA fractions and cancer types (`docs/METHODS.md` 6.6;
+    assumed tumor DNA fractions and cancer types (`docs/METHODS.md` 6.6;
     the model as a file, `inst/extdata/jumble_hrd_model.json`).
 *   **Pipeline Ready**: Includes command-line wrapper scripts for easy integration into Nextflow/Snakemake pipelines.
 
@@ -35,23 +35,25 @@ devtools::install("/path/to/JumbleCNV")
 The standard Jumble workflow consists of three steps: generating binned counts, building a reference panel from normal samples, and running the analysis on tumor data.
 
 ### 1. Generate Count Files
-Generate binned read counts from your BAM files. This produces `.counts.RDS` files.
+Generate binned read counts from your BAM files. `generate_counts()` returns a counts object; `saveRDS()` writes it as a `.counts.RDS` file.
 
 **Targeted Sequencing (Gene Panel):**
 ```r
 library(JumbleCNV)
-generate_counts(
+counts <- generate_counts(
   bam_file = "sample.bam",
   target_bed = "targets.bed"
 )
+saveRDS(counts, "sample.counts.RDS")
 ```
 
 **Whole Genome Sequencing (WGS):**
 ```r
-generate_counts(
+counts <- generate_counts(
   bam_file = "sample.bam",
   wgs_bin_size = 10000
 )
+saveRDS(counts, "sample.counts.RDS")
 ```
 
 ### 2. Build Reference Panel
@@ -104,13 +106,13 @@ Find script locations with: `system.file("scripts", package = "JumbleCNV")`
 |------|--------|-------------|
 | `<sample>.manifest.tsv` | TSV | Package and schema versions, inputs (base names and md5), parameters of the run |
 | `<sample>.jumble.csv` | CSV | Bin-level targets with log2 ratios and counts |
-| `<sample>.cns` | TSV | CNVkit-compatible segment file |
-| `<sample>.cnr` | TSV | CNVkit-compatible bin-level file |
+| `<sample>.cns` | TSV | Segments in CNVkit layout; positions 1-based and inclusive |
+| `<sample>.cnr` | TSV | Bins in CNVkit layout; positions 1-based and inclusive |
 | `<sample>.seg` | TSV | Segments in SEG layout (IGV, GISTIC) |
 | `<sample>.genes.csv` | CSV | Per-gene table (requires gene annotation in the reference) |
 | `<sample>.qc.csv` | CSV | QC metrics (12 columns, see [QC_METRICS.md](docs/QC_METRICS.md)) |
 | `<sample>.cn_variability.csv` | CSV | Within-arm copy-number variability (four length-weighted areas) |
-| `<sample>.jumble_hrd.csv` | CSV | JumbleHRD score over assumed tumour DNA fractions and cancer types |
+| `<sample>.jumble_hrd.csv` | CSV | JumbleHRD score over assumed tumor DNA fractions and cancer types |
 | `<sample>.jumble_hrd.png` | PNG | JumbleHRD score curves by cancer type |
 | `<sample>.jumble_snps.csv` | CSV | SNP allele ratios (requires SNP VCF) |
 | `<sample>.png` | PNG | Copy number plot |
@@ -129,7 +131,7 @@ sample_file <- file.path(testdata_dir, "gene_panel/samples/test_sample_1.counts.
 results <- run_jumble(sample_file, ref_file, output_dir = "test_run")
 ```
 
-## Licence
+## License
 
 JumbleCNV is released under the Apache License 2.0 (from version 0.7.0; earlier releases were GPL-3). Bundled
 third-party resources keep their own terms; see `inst/COPYRIGHTS`.

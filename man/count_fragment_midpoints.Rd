@@ -16,7 +16,7 @@ count_fragment_midpoints(
 )
 }
 \arguments{
-\item{bam_file}{Path to an indexed BAM file.}
+\item{bam_file}{Path to a BAM file.}
 
 \item{ranges}{\code{GRanges} of bins; counts are returned in this order. Every sequence name must be present in the BAM
 header.}

@@ -333,11 +333,11 @@ load_cytobands <- function(genome) {
 #' @param genome Genome build ("hg19" or "hg38"). If NULL, the build the count files name, which must be one. A
 #'   build given here must agree with the one they name. The chromosome lengths the count files carry must be the
 #'   build's.
-#' @param output_file Path to save the output RDS file. If NULL, defaults to '<target BED name>.reference.RDS', or 'jumble.reference.RDS' without a target BED.
-#' @param cores Number of cores for parallel processing.
+#' @param output_file Path to save the output RDS file. If NULL, defaults to '<target BED name>.reference.RDS', or 'jumble.WGS.reference.RDS' without a target BED.
+#' @param cores Number of cores (unused).
 #' @param sample_metadata Optional per-sample metadata: a data frame or the path to a CSV with a \code{sample} column
 #'   (count-file base names without \code{.counts.RDS}) and any of \code{specimen_type}, \code{assay},
-#'   \code{batch}. Carried in the reference and summarised in every run manifest; nothing is computed from it.
+#'   \code{batch}. Carried in the reference and summarized in every run manifest; nothing is computed from it.
 #' @param exclude_long_fragments If \code{TRUE}, the reference is marked to use the count of fragments of up to
 #'   300 bp (\code{count_medium}) as the depth signal, and \code{\link{run_jumble}} follows it for the reference
 #'   samples and the query. For count files made from consensus-read BAM files, where pairs longer than 300 bp can

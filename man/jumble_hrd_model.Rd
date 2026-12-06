@@ -11,12 +11,12 @@ A \code{jumble_model} container for slot \code{hrd}.
 }
 \description{
 JumbleHRD is a logistic model of homologous-recombination deficiency from copy-number data alone: the four
-within-arm variability areas of \code{compute_cn_variability()}, the assumed tumour DNA fraction and the
+within-arm variability areas of \code{compute_cn_variability()}, the assumed tumor DNA fraction and the
 cancer type. It was trained on whole genomes against an independent classification of the samples and is
-evaluated here through \code{\link{predict_jumble_model}}, so no modelling package is needed at run time.
+evaluated here through \code{\link{predict_jumble_model}}, so no modeling package is needed at run time.
 }
 \details{
-The score is a probability between 0 and 1. Jumble reports it across the sweep of assumed tumour DNA fractions and
+The score is a probability between 0 and 1. Jumble reports it across the sweep of assumed tumor DNA fractions and
 across the cancer types.
 }
 \section{Training data}{
@@ -26,12 +26,12 @@ The model carries fitted coefficients only. All underlying data used to fit the 
 
 \section{Inputs and coefficients}{
 
-The features are the log area per unit tumour DNA fraction for each of the four areas,
+The features are the log area per unit tumor DNA fraction for each of the four areas,
 \code{log1p(var_*) - log(fraction)}, and the cancer type as indicators against Breast; there is no separate
-fraction term, so the fraction enters as minus the sum of the four area coefficients (5.956) times its log, and a
-change of tumour content cancels by construction. The coefficients are in \code{R/hrd_model.R} and in the
-published file \code{inst/extdata/jumble_hrd_model.json} (\code{\link{read_jumble_model_json}}); the model's
-digest is \code{jumble_hrd_model()$digest}, recorded as \code{jumble_hrd_digest} in every run manifest.
+fraction term, so the fraction enters as minus the sum of the four area coefficients (5.956) times its log. The
+coefficients are in \code{R/hrd_model.R} and in the published file \code{inst/extdata/jumble_hrd_model.json}
+(\code{\link{read_jumble_model_json}}); the model's digest is \code{jumble_hrd_model()$digest}, recorded as
+\code{jumble_hrd_digest} in every run manifest.
 }
 
 \section{Training cohort}{

@@ -1,4 +1,4 @@
-# Gene lists and hotspot lists supplied by the user. JumbleCNV ships neither; without them nothing is labelled and no
+# Gene lists and hotspot lists supplied by the user. JumbleCNV ships neither; without them nothing is labeled and no
 # variant is flagged. The formats are documented in ?run_jumble (Details) and docs/METHODS.md.
 
 #' Read a list given as a data frame or a file
@@ -78,7 +78,7 @@ read_gene_list <- function(gene_list) {
 resolve_gene_list <- function(gl, allgenes) {
   if (is.null(gl)) return(NULL)
   if (is.null(allgenes) || nrow(allgenes) == 0) {
-    warning("A gene list was given, but the reference holds no gene annotation; no gene is labelled.", call. = FALSE)
+    warning("A gene list was given, but the reference holds no gene annotation; no gene is labeled.", call. = FALSE)
     return(NULL)
   }
   ann <- unique(data.table::as.data.table(allgenes)[, .(gene_id = `Gene stable ID`, name = `Gene name`,

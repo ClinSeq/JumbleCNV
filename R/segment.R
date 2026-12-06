@@ -1,4 +1,4 @@
-# Two consecutive data points (bin centres, or heterozygous sites in the allelic pass) at least this far apart are
+# Two consecutive data points (bin centers, or heterozygous sites in the allelic pass) at least this far apart are
 # never in one segment, which would otherwise span genome that was not measured.
 SEGMENT_MAX_GAP <- 5e6
 
@@ -6,7 +6,7 @@ SEGMENT_MAX_GAP <- 5e6
 #'
 #' Prepares the target data by standardizing chromosome names and sorting, smooths single-bin outliers and runs
 #' circular binary segmentation per chromosome with the package's own implementation of the published method
-#' (`R/cbs.R`, `src/cbs.c`), cutting first wherever two consecutive bin centres are
+#' (`R/cbs.R`, `src/cbs.c`), cutting first wherever two consecutive bin centers are
 #' `SEGMENT_MAX_GAP` or more apart. The smoothing step removes single-bin outliers before CBS, improving detection of
 #' focal deletions.
 #'
@@ -14,7 +14,7 @@ SEGMENT_MAX_GAP <- 5e6
 #' would be placed at the bin boundary of one, is that cut, resolved to the bin by the depth channel (in the interval a
 #' breakpoint of the log ratios before a cut of the gap rule, and of several the one nearest its middle); a breakpoint
 #' of the log ratios becomes `both`, any other cut keeps its source. Any other allelic breakpoint is placed after the
-#' last bin whose centre lies at or before the middle of its interval, and that interval is kept on the segment
+#' last bin whose center lies at or before the middle of its interval, and that interval is kept on the segment
 #' (`bp_lo`, `bp_hi`) rather than rounded to anything. Each segment's `bp_source` says what made its start:
 #' `chromosome`, `gap`, `log2`, `allelic` or `both`.
 #'
@@ -33,13 +33,13 @@ run_cbs <- function(targets, alpha, trim = 0.05, nperm = 10000, breakpoints = NU
 
 #' The log2 cuts of every chromosome
 #'
-#' The first half of [run_cbs()]: sorts and standardises the targets, smooths and segments the log ratios of each
+#' The first half of [run_cbs()]: sorts and standardizes the targets, smooths and segments the log ratios of each
 #' chromosome, and keeps every cut with the interval it lies in and what made it (`gap` or `log2`), so that the
 #' allelic breakpoints can be merged ([cbs_segments()]) without segmenting again.
 #'
 #' @inheritParams run_cbs
 #' @return List: `targets` (sorted, chromosomes numeric), `chrom` (per chromosome: `rows`, the row indices of its
-#'   non-missing bins; `y`, their smoothed log2; `mid`, their centres; `cuts`, data.table `cut`, `lo`, `hi`, `source`).
+#'   non-missing bins; `y`, their smoothed log2; `mid`, their centers; `cuts`, data.table `cut`, `lo`, `hi`, `source`).
 #' @noRd
 cbs_cuts <- function(targets, alpha, nperm = 10000) {
   # Copy to avoid mutating caller's data.table by reference
@@ -93,7 +93,7 @@ cbs_segment_bounds <- function(cc) {
 #' The second half of [run_cbs()]. An allelic breakpoint whose interval (between two heterozygous sites) holds a
 #' log2 cut is the same event (`both`); with several, the one nearest the interval's middle, and a cut of the gap
 #' rule (which keeps `gap`) only when the interval holds no other. Any other would become a cut after the last bin
-#' whose centre lies at or before the interval's middle: if a cut is already there it is the same event (a log2 cut
+#' whose center lies at or before the interval's middle: if a cut is already there it is the same event (a log2 cut
 #' becomes `both`, any other keeps its source), otherwise the new cut carries the interval as `bp_lo`, `bp_hi`. One
 #' allelic breakpoint marks or adds at most one cut.
 #'

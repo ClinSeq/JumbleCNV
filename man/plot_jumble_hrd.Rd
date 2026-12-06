@@ -17,7 +17,7 @@ plot_jumble_hrd(hrd_table, title = NULL, subtitle = NULL)
 A ggplot object.
 }
 \description{
-The score against the assumed tumour DNA fraction, one line per cancer type the model was fitted for (ovary
+The score against the assumed tumor DNA fraction, one line per cancer type the model was fitted for (ovary
 is drawn heavier).
 }
 \examples{

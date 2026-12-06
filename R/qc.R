@@ -4,7 +4,7 @@
 #' sample's own counts, its corrected log ratios or the fit that produced them, in linear fraction units where it is a
 #' measurement. `run_jumble()` appends `allele_overdispersion` and `sex_from_snps`.
 #'
-#' @param targets Targets data.table after normalisation (counts, `gc`, `rawLR`, `refmedian`, `log2`,
+#' @param targets Targets data.table after normalization (counts, `gc`, `rawLR`, `refmedian`, `log2`,
 #'   `backbone_weight`, `gene`, `is_target`, `is_tiled`), in genomic order.
 #' @param bam_file Path to the input BAM or counts file.
 #' @param reference_file Path to the reference file.
@@ -41,7 +41,7 @@ compute_qc_metrics <- function(targets, bam_file, reference_file,
   qc
 }
 
-#' Noise: Linearised Median Absolute Pairwise Difference
+#' Noise: Linearized Median Absolute Pairwise Difference
 #'
 #' `2^median(|diff(log2)|) - 1` over adjacent target bins in genomic order: the bin-to-bin scatter as a fraction of the
 #' signal. Chromosome boundaries and real breakpoints are among the pairs, as in every MAPD.
@@ -58,7 +58,7 @@ compute_noise <- function(target_bins) {
 #'
 #' The MAPD a sample would show if its counts were Poisson at their observed depths and nothing else varied: the
 #' median over adjacent target-bin pairs of `0.6745 * sqrt(1 / c1 + 1 / c2) / ln 2` (the median absolute difference of
-#' two independent log2 counts, delta-method), linearised like `compute_noise()`.
+#' two independent log2 counts, delta-method), linearized like `compute_noise()`.
 #' @return The expected noise as a fraction, or `NA` with fewer than two bins.
 #' @noRd
 compute_noise_expected <- function(target_bins) {
@@ -73,7 +73,8 @@ compute_noise_expected <- function(target_bins) {
 
 #' Noise Beyond the Read-Sampling Floor
 #'
-#' The two add in variance, so the excess in the same fraction units is `sqrt(noise^2 - expected^2)`; 0 at the floor.
+#' The two add in variance, so the excess in the same fraction units is `sqrt(max(0, noise^2 - expected^2))`; 0 at
+#' or below the floor.
 #' @return The residual noise as a fraction, or `NA` when either input is.
 #' @noRd
 noise_beyond <- function(noise, expected) {
@@ -109,11 +110,11 @@ compute_gc_bias <- function(targets, raw = TRUE) {
 
 #' Waviness: Slow Wander Within a Gene
 #'
-#' For each tiled region (the target bins of a gene) with at least ten bins, the standard deviation of the running
+#' For each region (the target bins of one `gene` value) with at least ten bins, the standard deviation of the running
 #' median (k = 5) of the corrected log2 across the region: most of the bin-to-bin scatter is smoothed away and what
 #' remains is the wander at the scale of the gene, which is what disturbs a gene-level call. Reported as the
 #' bin-count-weighted median over regions, as a fraction (`2^sd - 1`). Where fewer than five such regions exist (a
-#' whole genome, a panel without gene annotation) the regions are consecutive windows of 15 target bins in genomic
+#' reference without gene annotation, for example) the regions are consecutive windows of 15 target bins in genomic
 #' order. The median over regions is robust to the few that hold a real focal breakpoint. A running median of five
 #' passes about half of the bin noise, so a shallow sample reads a waviness of roughly half its `noise` even when its
 #' profile is flat; megabase-scale waviness shows in the profile plot, not here.

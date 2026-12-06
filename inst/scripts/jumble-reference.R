@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # JumbleCNV Reference - Command-line wrapper for build_reference()
-# Usage: Rscript jumble-reference.R -i <counts_dir> -a <annotation_source> -o <output_file> -c <cores>
+# Usage: Rscript jumble-reference.R -i <counts_dir> -a <annotation_source> -o <output_file>
 
 suppressPackageStartupMessages(library(optparse))
 suppressPackageStartupMessages(library(JumbleCNV))
@@ -25,7 +25,7 @@ option_list <- list(
     ),
     make_option(c("-c", "--cores"),
         type = "integer", default = 1,
-        help = "Number of cores for parallel processing [default: %default]", metavar = "N"
+        help = "Accepted but not used", metavar = "N"
     ),
     make_option(c("-m", "--metadata"),
         type = "character", default = NULL,
@@ -41,7 +41,7 @@ option_list <- list(
 opt_parser <- OptionParser(
     usage = "Usage: %prog [options]",
     option_list = option_list,
-    description = "\nBuild a reference panel from count files.\n\nExample:\n  Rscript jumble-reference.R -i reference_counts/ -a biomart -o reference.RDS -c 4"
+    description = "\nBuild a reference panel from count files.\n\nExample:\n  Rscript jumble-reference.R -i reference_counts/ -a biomart -o reference.RDS"
 )
 
 opt <- parse_args(opt_parser)
@@ -82,8 +82,7 @@ if (is.null(opt$output)) {
 
 cat("Output file:", opt$output, "\n")
 cat("Annotation source:", opt$annotation, "\n")
-cat("Genome:", opt$genome, "\n")
-cat("Cores:", opt$cores, "\n\n")
+cat("Genome:", opt$genome, "\n\n")
 
 # Build reference
 cat("Building reference...\n")

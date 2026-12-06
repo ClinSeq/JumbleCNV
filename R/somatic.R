@@ -199,7 +199,7 @@ annotate_hotspots <- function(somatic, hotspot_list = NULL) {
   return(somatic)
 }
 
-#' The tumour's column of a somatic VCF
+#' The tumor's column of a somatic VCF
 #'
 #' The column the `##tumor_sample` header line names (Mutect2), else a column named `TUMOR`, else the only column,
 #' else the column matching the sample name (`sample_column_index()`). Stops when none of these decides.
@@ -215,7 +215,7 @@ somatic_tumour_column <- function(vcf, sample_name = NULL, named = NA_character_
   if (length(samples) == 1) return(1L)
   m <- sample_column_index(samples, sample_name)
   if (is.na(m$ix)) {
-    stop("The somatic VCF has ", length(samples), " sample columns and the tumour's cannot be chosen: no ##tumor_sample ",
+    stop("The somatic VCF has ", length(samples), " sample columns and the tumor's cannot be chosen: no ##tumor_sample ",
          "header line names one, no column is named TUMOR, and ", m$why, ".", call. = FALSE)
   }
   m$ix
@@ -256,7 +256,7 @@ map_variants_to_bins <- function(somatic, reference) {
       ranges = IRanges::IRanges(start = somatic$start, end = somatic$end)
     )
 
-    # Harmonise chromosome naming to match somatic (bare names, no "chr" prefix)
+    # Harmonize chromosome naming to match somatic (bare names, no "chr" prefix)
     ref_gr <- reference$ranges
     ref_chroms <- as.character(GenomeInfoDb::seqnames(ref_gr))
     if (any(grepl("^chr", ref_chroms))) {
@@ -284,7 +284,7 @@ map_variants_to_bins <- function(somatic, reference) {
 #' @param reference The Jumble reference object (containing $ranges).
 #' @param genome Genome build version ("hg19" or "hg38").
 #' @param hotspot_list Output of `read_hotspot_list()`, or `NULL`.
-#' @param sample_name The input's base name, matched to the column names when nothing else marks the tumour's.
+#' @param sample_name The input's base name, matched to the column names when nothing else marks the tumor's.
 #' @return A data.table with somatic mutations (chromosome, start, AF, bin), or NULL on failure.
 #' @importFrom VariantAnnotation readVcf
 #' @noRd
@@ -304,7 +304,7 @@ process_somatic_vcf <- function(vcf_file, reference, genome = "hg19", hotspot_li
 
   if (is.null(vcf) || length(vcf) == 0) return(NULL)
 
-  # The tumour's column
+  # The tumor's column
   tumor_idx <- somatic_tumour_column(vcf, sample_name, vcf_header_value(vcf_file, "tumor_sample"))
 
   # 1. Extract Base Data

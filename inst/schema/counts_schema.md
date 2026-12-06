@@ -13,25 +13,26 @@ A named list. Fields marked "always" exist in every released version; the rest a
 | `ranges` | always | `GRanges` of bins, one per count; target bins (200 bp, from the BED) and background bins (1 Mb, or the remaining gap when shorter) for a panel, or fixed-width bins for whole genome |
 | `count` | always | midpoint count of the pairs per bin, for template lengths up to 1,000 (see "The kind of count") |
 | `count_short` | always | the same for pairs with template length ≤ 150 |
-| `count_medium` | 0.4 | the same for pairs with template length ≤ 300; when absent, `count` is used in its place |
+| `count_medium` | 0.4 | the same for pairs with template length ≤ 300; when it is absent, `build_reference()` and `run_jumble()` stop if long fragments are excluded (`exclude_long_fragments`) |
 | `count_all` | legacy | an alias for the all-pairs count in some files; carried through when present |
-| `chromlength` | early | named numeric: chromosome lengths from the BAM header, names in the BAM's style |
+| `chromlength` | early | named numeric: chromosome lengths from the BAM header |
 | `input_bam_file` | early | the BAM the counts came from (path or basename) |
 | `target_bed_file` | early | the panel BED (path or basename); absent or `NULL` means whole genome |
-| `bed` | 0.5 | `data.table` of the BED rows as loaded (`target`, `bed_name`, `chromosome`, `start`, `end`) |
+| `bed` | 0.5 | `data.table` of the BED rows (`target`, `bed_name`, `chromosome`, `start`, `end`), with `start` and `end` as the BED file states them |
 | `genome` | 0.5 | `"hg19"` or `"hg38"`, detected from the chromosome 1 length |
 | `flag` | 0.5 | the `filteredFlag` value passed to the counter (2816); `fragment_midpoint` only |
 | `date_count` | early | timestamp of counting; informational |
 | `count_source` | 1 | the kind of count, `"fragment_midpoint_inward"` or `"fragment_midpoint"`; absent means `"fragment_midpoint"` |
 | `counts_schema_version` | 1 | `"1"`; absent means a legacy file |
 
-Chromosome names follow the BAM (`1` or `chr1`); `read_counts()` converts them to the reference's style.
+Chromosome names in `ranges` follow the BAM (`1` or `chr1`); `read_counts()` converts them to the reference's style.
+`generate_counts()` writes the names in `chromlength` and `bed` without the `chr` prefix.
 
-### Known artefacts of early files, repaired on reading
+### Known artifacts of early files, repaired on reading
 
 - Exact-duplicate bins: kept once.
 - Phantom background bins (a 1 Mb background grid overlapping
-  target regions): recognised by overlap with target bins and removed by their start offset modulo 1 Mb per chromosome.
+  target regions): recognized by overlap with target bins and removed by their start offset modulo 1 Mb per chromosome.
 - Bin order differing from the reference: bins are matched to the reference by exact range equality and reordered. A
   reference bin without a match is an error, never a silent gap.
 
@@ -108,8 +109,8 @@ chromosome<TAB>start<TAB>end<TAB>count<TAB>count_short<TAB>count_medium
 1<TAB>17344875<TAB>17345074<TAB>81<TAB>27<TAB>80
 ```
 
-Coordinates are 1-based closed, as in the `GRanges`. `count_medium` and `count_all` columns are present when the
-object has them.
+Bin coordinates are 1-based closed, as in the `GRanges`; `#target` lines hold the `bed` rows, with start and end as
+the BED file states them. `count_medium` and `count_all` columns are present when the object has them.
 
 ## Compatibility statement (0.7)
 

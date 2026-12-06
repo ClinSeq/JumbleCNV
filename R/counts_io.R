@@ -65,7 +65,7 @@ bin_definition_digest <- function(ranges) {
 #' Check a counts object or file
 #'
 #' Reports the shape of a counts object (which released variant it resembles, fields present and missing, known
-#' artefacts) and, when a reference is given, whether it can be used with that reference. Nothing is changed; see
+#' artifacts) and, when a reference is given, whether it can be used with that reference. Nothing is changed; see
 #' [read_counts()] for the repairs it describes.
 #'
 #' @param x Path to a `.counts.RDS` or `.counts.tsv[.gz]` file, or a counts object.
@@ -113,7 +113,6 @@ check_counts <- function(x, reference = NULL) {
   variant <- if (schema != "legacy") paste0("schema ", schema) else if (is.null(counts$count_medium)) "legacy, before count_medium (two count windows)" else "legacy, 0.5 to 0.6 shape"
   if (!is.null(counts$count_all)) variant <- paste(variant, "with count_all")
   if (is.null(counts$count_source)) repairs <- c(repairs, sprintf("count_source absent: taken as '%s'", LEGACY_COUNT_SOURCE))
-  if (is.null(counts$count_medium)) repairs <- c(repairs, "count_medium absent: count is used where count_medium would be")
 
   duplicates <- 0L; phantom <- 0L
   if (!is.null(counts$ranges) && n_bins > 0) {
@@ -121,7 +120,7 @@ check_counts <- function(x, reference = NULL) {
     sanitized <- suppressMessages(sanitize_legacy_counts(counts))
     phantom <- as.integer(n_bins - duplicates - length(sanitized$ranges))
     if (duplicates > 0) repairs <- c(repairs, sprintf("%d exact-duplicate bin(s) removed, first kept", duplicates))
-    if (phantom > 0) repairs <- c(repairs, sprintf("%d phantom background bin(s) removed (strand-artefact grid)", phantom))
+    if (phantom > 0) repairs <- c(repairs, sprintf("%d phantom background bin(s) removed (strand-artifact grid)", phantom))
   }
 
   style <- chromosome_style_of(counts$ranges)
@@ -176,7 +175,7 @@ load_counts_file <- function(path) {
 #'
 #' One entry point for counts written by any JumbleCNV version, as `.counts.RDS` or as the pipeline-neutral
 #' `.counts.tsv[.gz]` format. Every historical variant is brought to the current shape without changing a count:
-#' legacy artefacts are removed (exact-duplicate and phantom background bins), chromosome names are matched to the
+#' legacy artifacts are removed (exact-duplicate and phantom background bins), chromosome names are matched to the
 #' reference's style, bins are reordered to the reference, `count_source` defaults to `"fragment_midpoint"`. Reading
 #' stops if the counts' kind differs from the reference's, because kinds are never mixed.
 #'

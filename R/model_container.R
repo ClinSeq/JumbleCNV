@@ -21,7 +21,7 @@ jumble_model_slots <- function() {
     hrd = list(
       feature_set_version = "5", features = HRD_FEATURE_NAMES, output = "score",
       description = paste("score or positive-class probability from the within-arm variability areas per unit",
-                          "tumour DNA fraction and the cancer type; the package provides JumbleHRD",
+                          "tumor DNA fraction and the cancer type; the package provides JumbleHRD",
                           "(?jumble_hrd_model)"))
   )
 }

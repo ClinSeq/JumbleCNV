@@ -8,7 +8,7 @@ HRD_MIN_BINS_PER_ARM <- 3
 #' the arm definitions, centromeric bins dropped), so a region with many targets weighs no more than its genomic
 #' length. For bin \eqn{i} on arm \eqn{a} with value \eqn{x_i} and length \eqn{w_i} (Mb), \eqn{d_i = x_i -
 #' \mathrm{median}_a(x)} is the deviation from the arm's own level and \eqn{f_i = x_i - t_i} the deviation from the
-#' trend \eqn{t_i}, a running median over five bins (25 Mb) within the chromosome:
+#' trend \eqn{t_i}, a running median of five over the chromosome's bins that have a value:
 #' \itemize{
 #'   \item \code{var_gain} = \eqn{\sum_i w_i \max(0, d_i)}, within-arm gain;
 #'   \item \code{var_loss} = \eqn{\sum_i w_i \max(0, -d_i)}, within-arm loss;
@@ -16,7 +16,7 @@ HRD_MIN_BINS_PER_ARM <- 3
 #'   \item \code{var_focal_loss} = \eqn{\sum_i w_i \max(0, \min(-d_i, -f_i))}, loss below both.
 #' }
 #' A whole-arm change is absorbed by the arm's level. The
-#' areas scale with the tumour DNA fraction. Chromosomes 1 to 22 and X. An arm with fewer
+#' areas scale with the tumor DNA fraction. Chromosomes 1 to 22 and X. An arm with fewer
 #' than three bins is not measured (its bins enter no sum, after the arm medians and the trend are computed on the
 #' full chromosome): a one-bin arm has no within-arm deviation, and a two-bin arm's is a difference of two values
 #' that the arm median halves, not a measurement of variability. On the package's bins these are the acrocentric short

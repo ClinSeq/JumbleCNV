@@ -9,7 +9,7 @@ REF_COMPONENT_MAX <- 25L
 #'
 #' @param reference Reference object with allcounts and target_template
 #' @param exclude_long_fragments If TRUE, use count_medium (<=300bp) instead of
-#'   count (all fragments) as the main depth signal.
+#'   count (fragments up to 1,000 bp) as the main depth signal.
 #' @return data.table with reconstructed targets from all reference samples
 #' @noRd
 reconstruct_targets_from_reference <- function(reference, exclude_long_fragments = FALSE) {
@@ -266,7 +266,7 @@ cleanup_sex_columns <- function(targets) {
 
 #' Impute Missing Values
 #'
-#' Replace a missing log ratio by 0, the backbone-centred neutral value, so that the output does not depend on the
+#' Replace a missing log ratio by 0, the backbone-centered neutral value, so that the output does not depend on the
 #' random-number state.
 #'
 #' @param targets data.table
@@ -376,7 +376,7 @@ get_bins_by_type <- function(target_template, is_target_bool, valid_bins = NULL)
 #' Basis of the Joint Reference Fit
 #'
 #' The columns one robust fit removes from a sample's log ratio: a constant, the reference median of each bin (fitted,
-#' not subtracted), a natural cubic spline of GC content (4 degrees of freedom, columns standardised) and the
+#' not subtracted), a natural cubic spline of GC content (4 degrees of freedom, columns standardized) and the
 #' reference components. GC is therefore never corrected after the reference: profile, GC and components are
 #' estimated together (\code{docs/METHODS.md} section 4.5).
 #'
@@ -414,7 +414,7 @@ joint_basis <- function(data, ref_col = "refmedian", gc_df = 4L) {
 #' iterations) and gives the fit more directions in which to absorb a real copy-number change.
 #'
 #' Kept are the leading components that each explain at least \code{min_share} of the components' variance, at most
-#' \code{max_components} of them, and at least the first unless none carries variance. A reference of 25 samples or fewer is therefore normally untouched. The ceiling is
+#' \code{max_components} of them, and at least the first unless none carries variance. On a reference of 25 samples or fewer the ceiling drops no component. The ceiling is
 #' what decides the background decomposition, whose spectrum is nearly flat (its bins are fewer and noisier), so a
 #' variance floor alone would keep everything there.
 #'
@@ -455,7 +455,7 @@ independent_columns <- function(X) {
 
 #' L1 + Total-Variation Fit
 #'
-#' Minimises \eqn{\sum_i w_i |y_i - (Xc)_i| + \lambda \sum_i \min(w_i, w_{i+1}) |\Delta(y - Xc)_i|} over all
+#' Minimizes \eqn{\sum_i w_i |y_i - (Xc)_i| + \lambda \sum_i \min(w_i, w_{i+1}) |\Delta(y - Xc)_i|} over all
 #' coefficients at once by iteratively reweighted least squares (weights \eqn{1/\max(|r|, \epsilon)} on the
 #' residuals and on their first differences, times the bin weights), started from weighted least squares.
 #' Deterministic. The bin weights are the backbone
@@ -682,7 +682,7 @@ cleanup_temp_columns <- function(targets, cols_to_remove) {
 #'
 #' @param reference The reference object.
 #' @param exclude_long_fragments If TRUE, use count_medium (<=300bp) instead of
-#'   count (all fragments) as the main depth signal.
+#'   count (fragments up to 1,000 bp) as the main depth signal.
 #' @return A list containing PCA results for targets and background.
 #' @importFrom stats prcomp sd
 #' @importFrom data.table dcast as.data.table setorder

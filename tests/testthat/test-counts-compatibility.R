@@ -82,7 +82,8 @@ test_that("check_counts reports each variant's shape and the repairs read_counts
 
   chk <- check_counts(v$legacy_two_windows, reference)
   expect_true(chk$usable); expect_equal(chk$counts_schema_version, "legacy")
-  expect_true(any(grepl("count_medium absent", chk$repairs))); expect_true(any(grepl("count_source absent", chk$repairs)))
+  expect_true("count_medium" %in% chk$fields_missing); expect_false(any(grepl("count_medium", chk$repairs)))
+  expect_true(any(grepl("count_source absent", chk$repairs)))
 
   chk <- check_counts(v$legacy_artefacts, reference)
   expect_true(chk$usable); expect_equal(chk$duplicate_bins, 1L); expect_gte(chk$phantom_bins, 1L)

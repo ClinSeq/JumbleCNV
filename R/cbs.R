@@ -180,7 +180,7 @@ cbs_smooth <- function(x, region = 10, outlier_sd = 4, smooth_sd = 2, trim = 0.0
     lo <- max(1, i - region); hi <- min(m, i + region)
     nb <- x[c(lo:hi)][-(i - lo + 1)]
     if (length(nb) == 0) next
-    if (x[i] - max(nb) > outlier_sd * sd || min(nb) - x[i] > outlier_sd * sd) {   # sticks out beyond every neighbour
+    if (x[i] - max(nb) > outlier_sd * sd || min(nb) - x[i] > outlier_sd * sd) {   # sticks out beyond every neighbor
       med <- stats::median(x[lo:hi])
       out[i] <- med + sign(x[i] - med) * smooth_sd * sd
     }

@@ -1,6 +1,6 @@
 #' Robust Linear Regression by Iteratively Reweighted Least Squares
 #'
-#' M-estimation with Huber's weight function, as used by the `correction = "rlm"` path of the normalisation: an
+#' M-estimation with Huber's weight function, as used by the `correction = "rlm"` path of the normalization: an
 #' ordinary least-squares start, then weighted least squares with weights `min(1, k / |r / s|)`, the scale `s` being the
 #' median absolute residual divided by 0.6745 and re-estimated at every iteration, until the relative change of the
 #' residual vector falls below `acc` or `maxit` iterations are reached. Defaults follow the published Huber

@@ -11,13 +11,13 @@ linear fraction units where it is a measurement. Definitions:
 |---|--------|------------|
 | 1 | `sample` | Sample name |
 | 2 | `median_target_count` | Median fragment count over target bins |
-| 3 | `noise` | Linearised median absolute pairwise difference of adjacent target bins, `2^median(abs(Δlog2)) - 1` |
+| 3 | `noise` | Linearized median absolute pairwise difference of adjacent target bins, `2^median(abs(Δlog2)) - 1` |
 | 4 | `noise_expected` | The same if the counts were Poisson at their observed depths and nothing else varied |
-| 5 | `noise_residual` | Noise beyond read sampling, `sqrt(noise² - noise_expected²)`, same units; 0 at the floor |
+| 5 | `noise_residual` | Noise beyond read sampling, `sqrt(max(0, noise² - noise_expected²))`, same units; 0 at or below the floor |
 | 6 | `gc_bias_raw` | Spread of a robust smooth of the raw log ratio to the reference against GC, over the assay's 5th to 95th GC percentiles, as a fraction: the library's bias |
 | 7 | `gc_bias_residual` | The same on the corrected log2 |
 | 8 | `waviness` | Bin-count-weighted median over genes (at least ten bins; windows of 15 bins where genes are few) of the standard deviation of the running median (k = 5) of the corrected log2, as a fraction |
-| 9 | `dropout_fraction` | Backbone-weighted share of target bins whose count is below half of the reference's expectation for that bin |
+| 9 | `dropout_fraction` | Backbone-weighted share of autosomal target bins whose count is below half of the reference's expectation for that bin |
 | 10 | `fitted_components` | Reference components the joint fit of the target bins used; 0 when no fit is made (`docs/METHODS.md` 8.4a) |
 | 11 | `allele_overdispersion` | How many times more than binomial read sampling the heterozygous allele ratios scatter (1 or more; `docs/METHODS.md` 5.3) |
 | 12 | `sex_from_snps` | `male` or `female` from the heterozygous density on the non-pseudoautosomal X against the autosomes (`docs/METHODS.md` 8.4b); NA without a SNP VCF or when undecidable |

@@ -9,7 +9,8 @@
 ALLELIC_MIN_SPAN <- 5e6
 # Mean of |Z| for a standard normal Z: the lift mirroring gives a balanced site, in units of its read noise
 FOLDED_NORMAL_MEAN <- sqrt(2 / pi)
-# Fewer standardised deviations than this and the overdispersion is taken as 1 (binomial)
+# Fewer deviations from the segments than this and every site is measured about 1/2; fewer sites than this and the
+# overdispersion is taken as 1 (binomial)
 ALLELIC_MIN_SITES_FOR_PHI <- 50L
 # Within a log2 segment of at least this many heterozygous sites the scatter is measured about the segment's own
 # level: a segment whose median major share exceeds 1/2 by more than ALLELIC_IMBALANCED_SCATTERS times its own
@@ -26,10 +27,12 @@ ALLELIC_IMBALANCED_TO <- 0.95
 #' at its depth, pooled over the segments; the squared `mad` of those deviations about zero is the factor `phi` by
 #' which the variance exceeds binomial sampling. Within a segment of at least `ALLELIC_SEGMENT_MIN_SITES` sites the
 #' level is the median major share (deviation of the major share) when that share exceeds 1/2 by more than
-#' `ALLELIC_IMBALANCED_SCATTERS` times the share's own `mad` and is at most `ALLELIC_IMBALANCED_TO`; otherwise 1/2
-#' (deviation of the ratio itself, unfolded, which a balanced segment's mirroring would bias). Without
-#' segments, or with too few sites in them, the deviations are those of every site about 1/2, which is right while
-#' under half the sites are imbalanced. The effective reads at a site are `depth / phi`. At least 1.
+#' `ALLELIC_IMBALANCED_SCATTERS` times the share's own `mad`, otherwise 1/2 (deviation of the ratio itself, unfolded,
+#' which a balanced segment's mirroring would bias); a segment whose median major share exceeds
+#' `ALLELIC_IMBALANCED_TO` is left out. Without segments, or with fewer than `ALLELIC_MIN_SITES_FOR_PHI` deviations
+#' from them, the deviations are those of every site about 1/2, which is right while under half the sites are
+#' imbalanced; with fewer than `ALLELIC_MIN_SITES_FOR_PHI` sites `phi` is 1. The effective reads at a site are
+#' `depth / phi`. At least 1.
 #'
 #' @param het data.table of heterozygous sites with `allele_ratio`, `DP`, `chromosome`, `start`.
 #' @param segments Optional data.table of segments (`chromosome`, `start_pos`, `end_pos`) to measure within.
