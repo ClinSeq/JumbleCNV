@@ -17,17 +17,21 @@ write_vcf <- function(path, header_extra, sample_names, rows) {
 }
 
 test_that("classification follows the normal's genotype in tumour-normal mode and the tumour ratio otherwise", {
-  s <- data.table::data.table(allele_ratio = c(0.5, 0.95, 0.3, 0.98, 0.1), DP = c(100L, 100L, 100L, 100L, 15L),
-                              AD = c(50L, 95L, 30L, 98L, 2L), RD = c(50L, 5L, 70L, 2L, 13L),
-                              normal_AD = c(50L, 60L, 30L, 60L, 55L), normal_RD = c(50L, 0L, 30L, 0L, 50L),
-                              normal_GT = c("0/1", "1/1", "0|1", NA, "0/1"))
+  s <- data.table::data.table(allele_ratio = c(0.5, 0.95, 0.3, 0.98, 0.1, 0.5, 29 / 30),
+                              DP = c(100L, 100L, 100L, 100L, 15L, 2L, 30L),
+                              AD = c(50L, 95L, 30L, 98L, 2L, 1L, 29L), RD = c(50L, 5L, 70L, 2L, 13L, 1L, 1L),
+                              normal_AD = c(50L, 60L, 30L, 60L, 55L, 40L, 40L), normal_RD = c(50L, 0L, 30L, 0L, 50L, 40L, 40L),
+                              normal_GT = c("0/1", "1/1", "0|1", NA, "0/1", "0/1", "0/1"))
   tn <- classify_snp_sites(s)
   expect_identical(attr(tn, "snp_mode"), "tumour_normal")
-  expect_identical(tn$site_class, c("het", "hom_alt", "het", "hom_alt", "other"))  # last: tumour DP under 20
+  # the normal decides at 3 or more tumour reads: two reads are too few, and one read of the lost allele under a
+  # loss of heterozygosity still leaves the site heterozygous
+  expect_identical(tn$site_class, c("het", "hom_alt", "het", "hom_alt", "het", "other", "het"))
   to <- classify_snp_sites(s[, .(allele_ratio, DP, AD, RD)])
   expect_identical(attr(to, "snp_mode"), "tumour_only")
-  expect_identical(attr(to, "snp_input"), "unfiltered")              # one deep site in four lies within 0.02 of 1
-  expect_identical(to$site_class, c("het", "het", "het", "hom_alt", "other"))   # 0.95 is five reads of the other allele: heterozygous
+  expect_identical(attr(to, "snp_input"), "unfiltered")              # one deep site in five lies within 0.02 of 1
+  # 0.95 is five reads of the other allele: heterozygous; two reads or one of an allele are too few
+  expect_identical(to$site_class, c("het", "het", "het", "hom_alt", "other", "other", "other"))
   expect_error(classify_snp_sites(s[, .(allele_ratio, DP, AD, RD)], mode = "tumour_normal"), "needs normal")
   forced <- classify_snp_sites(s, mode = "tumour_only")
   expect_identical(attr(forced, "snp_mode"), "tumour_only")
@@ -105,16 +109,22 @@ test_that("tumour-only classification is symmetric, data-driven at the edges, an
   expect_gt(mean(cl$site_class[801:1000] == "other"), 0.98)
   # ratios above 0.75 at a heterozygous site stay heterozygous
   expect_identical(cl$site_class[r > 0.75 & r < 1 - band], rep("het", sum(r > 0.75 & r < 1 - band)))
-  # het-filtered input: no homozygous cluster, so every deep site is heterozygous, including those far out
+  # het-filtered input: no homozygous cluster, so every site with 3 or more reads of each allele is heterozygous,
+  # including those far out
   h <- data.table::data.table(allele_ratio = c(rbinom(900, 200, 0.5) / 200, rbinom(100, 200, 0.95) / 200), DP = 200L)
   h[, `:=`(AD = round(allele_ratio * DP), RD = DP - round(allele_ratio * DP))]
   ch <- classify_snp_sites(h)
   expect_identical(attr(ch, "snp_input"), "het_filtered")
   expect_true(is.na(attr(ch, "hom_band")))
-  expect_identical(unique(ch$site_class), "het")
-  # shallow sites are other in both inputs
-  h$DP[1:10] <- 10L
-  expect_identical(classify_snp_sites(h)$site_class[1:10], rep("other", 10))
+  enough <- pmin(h$AD, h$RD) >= 3
+  expect_gt(sum(enough[901:1000]), 90)
+  expect_identical(ch$site_class, ifelse(enough, "het", "other"))
+  # a shallow site is heterozygous with 3 or more reads of each allele, and other with fewer
+  h[1:10, `:=`(allele_ratio = 0.5, DP = 10L, AD = 5L, RD = 5L)]
+  h[11:20, `:=`(allele_ratio = 0.8, DP = 10L, AD = 8L, RD = 2L)]
+  ch <- classify_snp_sites(h)
+  expect_identical(ch$site_class[1:10], rep("het", 10))
+  expect_identical(ch$site_class[11:20], rep("other", 10))
 })
 
 test_that("sex is inferred from the heterozygous density on X relative to the autosomes", {
