@@ -45,7 +45,7 @@ test_that("the reference is rebuilt from the synthetic normals with the same bin
 
 test_that("both SNP modes run and the measurements for external estimators are emitted", {
   td <- engine_dir()
-  truth_sites <- data.table::fread(file.path(td, "truth", "sites.tsv.gz"))
+  truth_sites <- data.table::fread(text = readLines(gzfile(file.path(td, "truth", "sites.tsv.gz"))))
   for (nm in c("engine_t1", "engine_t3", "engine_t5", "engine_t8")) {
     for (with_normal in c(FALSE, TRUE)) {
       r <- run_engine_sample(td, nm, with_normal)
