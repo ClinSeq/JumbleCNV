@@ -2,7 +2,8 @@ library(testthat)
 library(JumbleCNV)
 
 # The short-fragment track and the fragment-length window are research options, off by default (docs/METHODS.md 2.2):
-# by default no short-fragment value is normalised, its columns are NA, and the main signal does not depend on it.
+# by default no short-fragment value is normalised, the bin file carries no short-fragment column, and the main
+# signal does not depend on it.
 
 fixture_dir <- function() {
   d <- system.file("testdata", "gene_panel", package = "JumbleCNV")
@@ -19,13 +20,13 @@ run_fixture <- function(...) {
   list(targets = data.table::fread(file.path(out, "test_sample_2.jumble.csv")), manifest = res$manifest)
 }
 
-test_that("the short-fragment track is off by default and does not touch the main signal", {
+test_that("the short-fragment track is off by default, written only when on, and does not touch the main signal", {
   off <- run_fixture()
   on <- run_fixture(short_fragment_track = TRUE)
-  expect_true(all(c("count_short", "refmedian_short", "rawLR_short", "log2_short") %in% names(off$targets)))
-  expect_true(all(is.na(off$targets$log2_short)))
-  expect_true(all(is.na(off$targets$refmedian_short)))
-  expect_gt(sum(off$targets$count_short, na.rm = TRUE), 0)
+  short <- c("count_short", "refmedian_short", "rawLR_short", "log2_short")
+  expect_false(any(short %in% names(off$targets)))          # written only with the track on
+  expect_true(all(short %in% names(on$targets)))
+  expect_gt(sum(on$targets$count_short, na.rm = TRUE), 0)
   expect_gt(mean(is.finite(on$targets$log2_short)), 0.9)
   expect_equal(off$targets$log2, on$targets$log2)
   expect_equal(off$targets$segment, on$targets$segment)

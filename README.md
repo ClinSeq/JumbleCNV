@@ -77,7 +77,7 @@ Normalize and segment your tumor sample against the reference panel.
 results <- run_jumble(
   bam_file = "tumor_sample.bam", # Can also be a pre-computed .counts.RDS
   reference_file = "my_reference.RDS",
-  snp_vcf = "germline_snps.vcf.gz", # Optional: allele ratios and copy-number features
+  snp_vcf = "germline_snps.vcf.gz", # Optional: allele ratios and the allelic pass of the segmentation
   gene_list = "genes.tsv",          # Optional: genes to label (format in ?run_jumble)
   hotspot_list = "hotspots.tsv",    # Optional: somatic variants to flag (format in ?run_jumble)
   output_dir = "jumble_results"
@@ -108,7 +108,7 @@ Find script locations with: `system.file("scripts", package = "JumbleCNV")`
 | `<sample>.cnr` | TSV | CNVkit-compatible bin-level file |
 | `<sample>.seg` | TSV | Segments in SEG layout (IGV, GISTIC) |
 | `<sample>.genes.csv` | CSV | Per-gene table (requires gene annotation in the reference) |
-| `<sample>.qc.csv` | CSV | QC metrics (21 columns, see [QC_METRICS.md](docs/QC_METRICS.md)) |
+| `<sample>.qc.csv` | CSV | QC metrics (12 columns, see [QC_METRICS.md](docs/QC_METRICS.md)) |
 | `<sample>.cn_variability.csv` | CSV | Within-arm copy-number variability (four length-weighted areas) |
 | `<sample>.jumble_hrd.csv` | CSV | JumbleHRD score over assumed tumour DNA fractions and cancer types |
 | `<sample>.jumble_hrd.png` | PNG | JumbleHRD score curves by cancer type |

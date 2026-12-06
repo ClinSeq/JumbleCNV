@@ -55,8 +55,8 @@ applied to the same features as JumbleHRD and written as \code{<sample>.custom_h
 model's \code{<sample>.jumble_hrd.csv}.}
 
 \item{tumour_fraction}{Optional externally supplied tumour DNA fraction between 0 and 1;
-the value is recorded in the QC table (\code{tumour_fraction}, \code{tumour_fraction_source = "external"}) and the
-manifest, and the feature-sweep row nearest to it is flagged (\code{at_supplied_fraction}).}
+the value is recorded in the manifest (\code{tumour_fraction_supplied}), and the score-sweep row nearest to it is
+flagged (\code{at_supplied_fraction}).}
 
 \item{normal_sample}{Optional name of the matched normal's column in \code{snp_vcf}; when given, SNP sites are
 classified from the normal (tumour-normal mode).}
@@ -76,8 +76,8 @@ and are then not counted. Stops when the query or a reference sample holds no \c
 
 \item{short_fragment_track}{If TRUE, also normalise the short-fragment count
 (fragments <= 150 bp) into \code{log2_short}. A research option, off by
-default; when off, \code{refmedian_short}, \code{rawLR_short} and
-\code{log2_short} are \code{NA}. The counts are unaffected.}
+default; when off, \code{<sample>.jumble.csv} carries none of the
+short-fragment columns. The primary signal is unaffected.}
 
 \item{annotation_mode}{Annotation handling mode. "auto" uses embedded
 reference annotation when present and otherwise runs without annotation;

@@ -1144,14 +1144,16 @@ plot_results <- function(targets, segments, reference = NULL, snp_table = NULL,
 #' 2. The score against the assumed tumour DNA fraction (right)
 #'
 #' @param hrd_table JumbleHRD score table (\code{\link{compute_jumble_hrd}}).
-#' @param targets Processed targets (must have smooth_log2, maf).
+#' @param targets Processed targets (with smooth_log2, label and selected_genes).
 #' @param output_file Path to save the plot (PNG).
 #' @param title Plot title.
 #' @param variability The sample's `cn_variability` row, for the arms-measured note; optional.
+#' @param snp_table The SNP table; its allele ratios are mapped to the bins and smoothed as on the genome plot.
 #' @return The plot, invisibly (saved to \code{output_file} when given).
 #' @import ggplot2 patchwork
 #' @noRd
-plot_hrd_sweep <- function(hrd_table, targets, output_file, title = "JumbleHRD", variability = NULL) {
+plot_hrd_sweep <- function(hrd_table, targets, output_file, title = "JumbleHRD", variability = NULL,
+                           snp_table = NULL) {
   # the arms the areas were measured on, against what the build allows: a sparse panel shows it here
   arms_note <- if (!is.null(variability) && all(c("n_arms", "arms_measurable") %in% names(variability))) {
     sprintf("%d of %d chromosome arms measured", variability$n_arms, variability$arms_measurable)
@@ -1161,7 +1163,8 @@ plot_hrd_sweep <- function(hrd_table, targets, output_file, title = "JumbleHRD",
     return(NULL)
   }
   # The allele-ratio panel needs allele data; without a SNP VCF the score curves are shown on their own.
-  has_maf <- "maf" %in% names(targets) && any(!is.na(targets$maf))
+  targets <- prepare_snp_data(if (is.null(snp_table)) NULL else data.table::copy(snp_table), data.table::copy(targets))
+  has_maf <- any(!is.na(targets$maf))
 
 
   # 1. Prepare Data ----------------------------------------------------------

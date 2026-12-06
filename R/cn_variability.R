@@ -28,7 +28,7 @@ HRD_MIN_BINS_PER_ARM <- 3
 #' @return A one-row data.table: \code{var_gain}, \code{var_loss}, \code{var_focal_gain}, \code{var_focal_loss}
 #'   (Mb times log2 ratio; \code{NA} when no arm is measured), \code{n_bins} (the bins measured, on arms of at least three), \code{n_arms} (the arms
 #'   measured), \code{arms_measurable} (the arms of chromosomes 1 to 22 and X with at least three bins in the build,
-#'   whatever the assay: 40 on hg19 and hg38), \code{bin_mb} (5) and \code{trend_mb} (25).
+#'   whatever the assay: 40 on hg19 and hg38).
 #' @noRd
 compute_cn_variability <- function(targets, genome = "hg19") {
   bins <- cn_feature_bins(targets, snps = NULL, genome = genome)
@@ -50,9 +50,7 @@ compute_cn_variability <- function(targets, genome = "hg19") {
     var_focal_loss = area(pmax(0, pmin(-d, -f))),
     n_bins = nrow(bins),
     n_arms = data.table::uniqueN(bins$arm),
-    arms_measurable = length(measurable_arms(genome)),
-    bin_mb = 5,
-    trend_mb = 25
+    arms_measurable = length(measurable_arms(genome))
   )
 }
 

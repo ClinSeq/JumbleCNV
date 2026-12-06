@@ -50,27 +50,26 @@ test_that("both SNP modes run and the measurements for external estimators are e
     for (with_normal in c(FALSE, TRUE)) {
       r <- run_engine_sample(td, nm, with_normal)
       qc <- r$qc
-      expect_identical(qc$snp_mode, if (with_normal) "tumour_normal" else "tumour_only")
-      expect_true(is.na(qc$tumour_fraction) && is.na(qc$tumour_fraction_source))
+      man <- r$res$manifest
+      expect_identical(man[man$item == "snp_mode"]$value, if (with_normal) "tumour_normal" else "tumour_only")
+      expect_identical(man[man$item == "tumour_fraction_supplied"]$value, NA_character_)
       # the tumours carry planted contamination, which moves homozygous sites to ratios of 0.8 to 0.95; with the
       # normal's genotype they stay homozygous, without it they cannot be told from imbalanced heterozygous sites
       # and are classed heterozygous (R/snp_sites.R)
       site_classes <- data.table::fread(file.path(r$out, paste0(nm, ".jumble_snps.csv")))$site_class
       expect_gt(sum(site_classes == "het"), 500)
       expect_gt(sum(site_classes == "hom_alt"), if (with_normal) 300 else 100)
-      expect_identical(qc$snp_input, if (with_normal) "normal_genotyped" else "unfiltered")
+      expect_identical(man[man$item == "snp_input"]$value, if (with_normal) "normal_genotyped" else "unfiltered")
       expect_true(is.finite(qc$allele_overdispersion) && qc$allele_overdispersion >= 1)
-      man <- r$res$manifest
-      expect_identical(man[man$item == "snp_mode"]$value, qc$snp_mode)
       expect_identical(man[man$item == "normal_sample"]$value, if (with_normal) paste0(nm, "_N") else NA_character_)
       expect_identical(man[man$item == "snp_vcf_sample"]$value, nm)
       seg <- data.table::fread(file.path(r$out, paste0(nm, ".cns")))
-      expect_true(all(c("n_het", "major_allele_ratio", "allelic_imbalance", "breakpoint_source", "breakpoint_lo",
-                        "breakpoint_hi") %in% names(seg)))
+      expect_true(all(c("n_het", "major_allele_ratio", "allelic_imbalance") %in% names(seg)))
       expect_gt(nrow(seg), 2)
       expect_true(sum(seg$n_het) > 500)
       snps <- data.table::fread(file.path(r$out, paste0(nm, ".jumble_snps.csv")))
-      expect_true(all(c("site_class", "population_af", "segment") %in% names(snps)))
+      expect_true(all(c("site_class", "population_af") %in% names(snps)))
+      if (with_normal) expect_true(all(c("normal_RD", "normal_AD", "normal_GT") %in% names(snps)))
       # by locus: every planted site is read; planted heterozygous sites are classed heterozygous in both modes, and
       # with the normal the planted homozygous-alternate sites are classed homozygous
       planted <- truth_sites[sample == nm]
@@ -88,8 +87,6 @@ test_that("both SNP modes run and the measurements for external estimators are e
 test_that("an externally supplied tumour DNA fraction is recorded and flagged on the copy-number feature sweep", {
   td <- engine_dir()
   r <- run_engine_sample(td, "engine_t3", with_normal = TRUE, tumour_fraction = 0.3)
-  expect_equal(r$qc$tumour_fraction, 0.3)
-  expect_identical(r$qc$tumour_fraction_source, "external")
   man <- r$res$manifest
   expect_identical(man[man$item == "tumour_fraction_supplied"]$value, "0.3")
   hrd <- data.table::fread(file.path(r$out, "engine_t3.jumble_hrd.csv"))

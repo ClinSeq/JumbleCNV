@@ -30,7 +30,7 @@ Jumble is a copy number analysis method designed for both targeted sequencing (g
 3. **Normalization** — one robust L1+TV fit of the reference median, a GC spline and the reference components
 4. **Segmentation** — Circular Binary Segmentation (CBS), the package's own implementation of the published method
 5. **Copy-number features** — measures of copy-number variability, scored by JumbleHRD across assumed tumour DNA fractions
-6. **Variant integration** — local germline background and somatic annotation
+6. **Variant integration** — somatic annotation and gene and hotspot lists
 
 The method is implemented in R (with a small C core for segmentation) and uses Bioconductor infrastructure (GenomicRanges, Rsamtools, GenomicAlignments, VariantAnnotation). Apart from R's own base packages, no package under a GPL licence is imported: counting (`count_fragment_midpoints()`), robust regression (`R/robust_lm.R`) and segmentation (`R/cbs.R`, `src/cbs.c`) are the package's own, each written from the published method or rule.
 
@@ -64,7 +64,8 @@ With `exclude_long_fragments = TRUE` the primary signal is `count_medium` (≤30
 
 The short-fragment track (`short_fragment_track = TRUE`) normalises `count_short` through the same steps as the primary
 signal into `log2_short`. It is a research option, off by default: when off, no short-fragment value is normalised or
-used, and `refmedian_short`, `rawLR_short` and `log2_short` are `NA`. Fragment counts are recorded either way.
+used, and `<sample>.jumble.csv` carries none of the short-fragment columns (`count_short`, `refmedian_short`,
+`rawLR_short`, `log2_short`).
 
 ### 2.3 Tiled Region Detection
 
@@ -216,11 +217,11 @@ Agreement with DNAcopy (both run on the same smoothed input; `tests/testthat/tes
 
 ### 5.2 Segment Processing
 
-After CBS and the merge of the allelic breakpoints (5.3), segment means are recalculated as the **median** of constituent bin log2 values (more robust than the CBS trimmed mean for small segments). Each segment records what made its start (`breakpoint_source`: `chromosome`, `gap`, `log2`, `allelic` or `both`) and the interval the breakpoint lies in (`breakpoint_lo`, `breakpoint_hi`: between two bins, or between two heterozygous sites), and its allelic summaries (`n_het`, `major_allele_ratio`, `allelic_imbalance`). Segments are annotated with:
+After CBS and the merge of the allelic breakpoints (5.3), segment means are recalculated as the **median** of constituent bin log2 values (more robust than the CBS trimmed mean for small segments). Each segment keeps, while the run lasts, what made its start (`chromosome`, `gap`, `log2`, `allelic` or `both`) and the interval its breakpoint lies in (between two bins, or between two heterozygous sites); it records its allelic summaries (`n_het`, `major_allele_ratio`, `allelic_imbalance`). Segments are annotated with:
 
 - Cytoband labels
 - The genes they overlap (rolled up to "N genes" when > 10)
-- The listed genes whose exons they overlap, when a gene list is given (`relevance`; 7.3)
+- The listed genes whose exons they overlap, when a gene list is given (`relevance`; 7.2)
 
 ### 5.3 Breakpoints from Allelic Imbalance
 
@@ -234,9 +235,9 @@ A copy-neutral loss of heterozygosity leaves the depth ratio unchanged and shows
 
 **Segmentation.** The same CBS as the log ratios (5.1: outlier smoothing, the α of the log ratios, the gap rule), over the sites themselves in genomic order, with one addition: no piece of a split (the arc, and what lies before and after it) may span less than 5 Mb from its first site to its last (`min_span` of `cbs_changepoints()`, enforced inside the statistic and inside the permutations alike, which shuffle the values over the fixed positions, so the reference distribution is formed over the same admissible splits). Nothing is dropped afterwards for having few sites: a 5 Mb stretch with two sites can still split if the sites carry it. Normal haplotype structure produces short runs of apparent imbalance everywhere; the span rule is what keeps them out.
 
-**Merge.** An allelic breakpoint lies between two consecutive heterozygous sites. If a segment boundary lies in that interval it is the same event, resolved to the bin by the depth channel: a breakpoint of the log ratios before a boundary of the gap rule, and of several the one nearest the middle of the interval. Otherwise the segment boundary goes after the last bin whose centre lies at or before the middle of the interval; if a boundary is already there it is the same event, else the interval itself is kept on the segment (`breakpoint_lo`, `breakpoint_hi`), never rounded to a bin or a window. A breakpoint of the log ratios so confirmed becomes `both`; any other boundary keeps its source. One allelic breakpoint adds or confirms at most one segment boundary. The result is a refinement of the log2 segmentation: every log2 segment is a union of final segments.
+**Merge.** An allelic breakpoint lies between two consecutive heterozygous sites. If a segment boundary lies in that interval it is the same event, resolved to the bin by the depth channel: a breakpoint of the log ratios before a boundary of the gap rule, and of several the one nearest the middle of the interval. Otherwise the segment boundary goes after the last bin whose centre lies at or before the middle of the interval; if a boundary is already there it is the same event, else the interval itself is kept on the segment, never rounded to a bin or a window. A breakpoint of the log ratios so confirmed becomes `both`; any other boundary keeps its source. One allelic breakpoint adds or confirms at most one segment boundary. The result is a refinement of the log2 segmentation: every log2 segment is a union of final segments.
 
-**Per segment.** Each segment carries the number of heterozygous sites, the median major read share and the median imbalance (`<sample>.cns`). The count of allelic breakpoints in the quality table (`allelic_breakpoints`) is a diagnostic of the segmentation: the number of segments whose start the allelic channel added or confirmed (`allelic` or `both`).
+**Per segment.** Each segment carries the number of heterozygous sites, the median major read share and the median imbalance (`<sample>.cns`).
 
 **Limits (synthetic calibration, `tests/testthat/test-allelic.R`).** At a typical panel geometry (one heterozygous site per 500 kb, 1,750 reads, φ = 6): a balanced genome gets 0.3 allelic breakpoints on average (3 of 20 genomes any; 0.6 at half the density and 300 reads); a copy-neutral LOH of 5 Mb is found in a third of cases at 10 % tumour fraction, two thirds at 15 %, nine in ten at 20 % and always from 30 %; one of 10 Mb in two thirds at 10 % and nearly always from 15 %; one of 20 Mb or more in four of five at 10 % and always from 15 %, with no more than half a spurious extra breakpoint per event. Below about 5 % tumour fraction nothing is visible. A heterozygous site under LOH at a tumour fraction near one lands in the homozygous band of tumour-only input and is lost (8.5).
 
@@ -255,7 +256,7 @@ The measures are computed on a coarser resolution than the primary analysis:
 
 1. **1 Mb binning**: Target-level data is aggregated into 1 Mb bins. Values are averaged by segment ID to use the segmented signal.
 
-2. **5 Mb binning**: A genome-wide 5 Mb bin template is constructed from chromosome arm definitions (centromeric bins excluded). The 1 Mb values are mapped to 5 Mb bins via genomic overlap, taking the median per bin; a bin includes both its end points, so a 1 Mb value on the shared boundary of two bins enters both. When SNPs are available, a bin needs both a log ratio and an allele ratio to be kept; the 5 Mb allele ratio is the local germline background of section 7.2.
+2. **5 Mb binning**: A genome-wide 5 Mb bin template is constructed from chromosome arm definitions (centromeric bins excluded). The 1 Mb values are mapped to 5 Mb bins via genomic overlap, taking the median per bin; a bin includes both its end points, so a 1 Mb value on the shared boundary of two bins enters both.
 
 This multi-scale approach makes the measures reflect arm-level and sub-arm-level events rather than bin-level noise, on sparse panel data and dense WGS data alike.
 
@@ -295,7 +296,7 @@ reported as the model gives it, with no scaling, and is `NA`, without calling th
 ### 6.4 Tumour DNA Fraction
 
 `run_jumble(tumour_fraction = )` accepts an externally supplied fraction, which
-is recorded in the QC table and the manifest and flagged on the score sweep.
+is recorded in the manifest and flagged on the score sweep.
 
 ### 6.5 Within-Arm Variability
 
@@ -378,28 +379,9 @@ Somatic variants are extracted from VCF files with support for multiple caller f
 - **VEP annotation**: Parsed from CSQ INFO field when available, with fallback to INFO/GENE, INFO/EFFECT, INFO/CLINVAR
 - **Population frequency filtering**: when VEP's `MAX_AF` is present, every variant with a value above 0 is removed as
   likely germline; a variant without a value is kept
-- **Hotspot flags**: the variants a hotspot list names (7.3); none without one
+- **Hotspot flags**: the variants a hotspot list names (7.2); none without one
 
-### 7.2 Local Germline Background
-
-For each bin Jumble computes the local germline background: the major allele fraction of the heterozygous germline SNPs around it.
-
-1. **Local SNP background computation**: For each genomic segment, the median MAF of germline heterozygous SNPs is computed and smoothed with a running median (k=9 within segment).
-
-2. **Cross-segment extrapolation**: Segments without germline SNP data inherit the background MAF of the adjacent segment with data whose log2 ratio is closer:
-   ```
-   For segment S without SNP data:
-     - Find nearest left segment L and right segment R with SNP data
-     - Compute logR distance: dist_left = |logR(S) - logR(L)|, dist_right = |logR(S) - logR(R)|
-     - Assign background from the segment with smaller logR distance
-   ```
-   The choice rests on segments at similar log ratios being more likely to share an allelic state.
-
-The background is written per bin (`local_snp_bg` in `<sample>.jumble.csv`).
-
----
-
-### 7.3 Gene and Hotspot Lists
+### 7.2 Gene and Hotspot Lists
 
 The user may give a gene list and a hotspot list to `run_jumble()` (formats in `?run_jumble`, Details).
 
@@ -410,7 +392,7 @@ The user may give a gene list and a hotspot list to `run_jumble()` (formats in `
 
 Jumble writes one quality row per sample (`<sample>.qc.csv`, `docs/QC_METRICS.md`): measurements of the sample's own
 counts, its corrected log ratios and the fit that produced them, each in linear fraction units where it is a
-measurement, and the provenance of the SNP input.
+measurement. The inputs and their provenance are in the manifest.
 
 ### 8.1 Noise, and the Noise the Depth Allows
 
@@ -477,11 +459,12 @@ median is formed, and a tumour's own X or Y loss is what the profile shows.
 Jumble reads the SNP evidence and emits it as measurements, and uses the heterozygous sites itself in the allelic pass of the segmentation (5.3). The SNP VCF is read in one of two modes:
 with a matched normal (`normal_sample`, a second column of the same VCF) site classes come from the normal's genotype
 (Conpair's site definition, Bergmann et al. 2016; `snp_input` `normal_genotyped`); without one they are inferred from the tumour's allele ratios
-(`classify_snp_sites()`: `het`, `hom_alt`, `other`). The tumour-only rule is symmetric and data-driven: the deep sites within 0.02 of 0 or 1 form the homozygous clusters; when they are at least 5 % of the deep sites the VCF is `unfiltered` and a site is homozygous only within a band of three spreads of those clusters (between 0.02 and 0.10) of 0 or 1, every other site at 20 reads or more being heterozygous; otherwise the VCF was filtered to heterozygous sites upstream (`het_filtered`) and every deep site is heterozygous. The kind of input is inferred, recorded in the manifest and the QC table, and holds for a VCF whose history is unknown. Two confusions are inherent to tumour-only input and resolved only by a matched normal: a heterozygous site under loss of heterozygosity at a tumour fraction near one falls into the homozygous band, and a homozygous site in a contaminated sample is pulled towards the heterozygous class. The tumour's column is named with `vcf_sample`, or found as
+(`classify_snp_sites()`: `het`, `hom_alt`, `other`). The tumour-only rule is symmetric and data-driven: the deep sites within 0.02 of 0 or 1 form the homozygous clusters; when they are at least 5 % of the deep sites the VCF is `unfiltered` and a site is homozygous only within a band of three spreads of those clusters (between 0.02 and 0.10) of 0 or 1, every other site at 20 reads or more being heterozygous; otherwise the VCF was filtered to heterozygous sites upstream (`het_filtered`) and every deep site is heterozygous. The kind of input is inferred, recorded in the manifest, and holds for a VCF whose history is unknown. Two confusions are inherent to tumour-only input and resolved only by a matched normal: a heterozygous site under loss of heterozygosity at a tumour fraction near one falls into the homozygous band, and a homozygous site in a contaminated sample is pulled towards the heterozygous class. The tumour's column is named with `vcf_sample`, or found as
 described in `run_jumble()`; the column used is recorded in the manifest. Per-site population allele frequencies are
 carried when the VCF has them (`POPAF` as a negative log10, or `MAX_AF`/`gnomAD_AF` in VEP's `CSQ`). The outputs are
-the SNP table (`site_class`, `population_af`, `segment`), the per-segment summaries (heterozygous and
-homozygous-alternate site counts, depths and raw deviations); the quality table records the input kind and mode.
+the SNP table (`site_class`, `population_af`, and with a matched normal its reads and genotype) and, per segment, the
+heterozygous sites, their major allele ratio and imbalance (`<sample>.cns`); the manifest records the input kind and
+mode.
 
 ---
 

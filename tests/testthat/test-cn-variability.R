@@ -27,7 +27,6 @@ q_bins <- function(t, which_arm) {
 test_that("a flat profile has no variability", {
   v <- JumbleCNV:::compute_cn_variability(flat_targets(), genome = "hg19")
   expect_equal(unlist(v[, .(var_gain, var_loss, var_focal_gain, var_focal_loss)]), c(var_gain = 0, var_loss = 0, var_focal_gain = 0, var_focal_loss = 0))
-  expect_identical(c(v$bin_mb, v$trend_mb), c(5, 25))
   expect_gt(v$n_bins, 500)
 })
 

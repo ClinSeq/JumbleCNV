@@ -6,7 +6,7 @@ library(JumbleCNV)
 
 variability_fixture <- function(gain = 120, loss = 90, focal_gain = 20, focal_loss = 15) {
   data.table::data.table(var_gain = gain, var_loss = loss, var_focal_gain = focal_gain, var_focal_loss = focal_loss,
-                         n_bins = 500L, bin_mb = 5, trend_mb = 25)
+                         n_bins = 500L)
 }
 
 # The model's own arithmetic, written out independently of the package's prediction path.

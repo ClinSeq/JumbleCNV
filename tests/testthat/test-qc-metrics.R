@@ -131,7 +131,7 @@ test_that("the fitted component count is carried from the fit to the table", {
   expect_identical(attr(fit_robust_joint(y, X), "n_components"), 2L)
 })
 
-test_that("a run writes the table with the provenance columns appended", {
+test_that("a run writes the measurements and the SNP measures, and no copy of the manifest", {
   td <- system.file("testdata", "gene_panel", package = "JumbleCNV")
   if (td == "") td <- "inst/testdata/gene_panel"
   skip_if(!file.exists(file.path(td, "reference.RDS")), "Fixture not found")
@@ -139,8 +139,8 @@ test_that("a run writes the table with the provenance columns appended", {
   suppressMessages(run_jumble(file.path(td, "samples", "test_sample_1.counts.RDS"), file.path(td, "reference.RDS"),
                               output_dir = out, snp_vcf = file.path(td, "samples", "test_sample_1.vcf.gz")))
   qc <- data.table::fread(file.path(out, "test_sample_1.qc.csv"))
-  expect_identical(names(qc), c(QC_COLUMNS, "tumour_fraction", "tumour_fraction_source", "snp_mode", "snp_input",
-                                "allele_overdispersion", "allelic_breakpoints", "sex_from_snps"))
+  expect_identical(names(qc), c(setdiff(QC_COLUMNS, c("bam_file", "reference_file", "snp_vcf", "somatic_vcf")),
+                                "allele_overdispersion", "sex_from_snps"))
   expect_true(is.na(qc$sex_from_snps))                              # chromosomes 1 and 2 only
   expect_true(all(is.finite(c(qc$noise, qc$noise_expected, qc$noise_residual, qc$gc_bias_raw, qc$gc_bias_residual,
                               qc$waviness, qc$dropout_fraction))))

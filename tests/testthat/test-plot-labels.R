@@ -83,3 +83,23 @@ test_that("the JumbleHRD plot labels the fraction axis on the scale of the fract
   vline <- which(vapply(p$layers, function(l) inherits(l$geom, "GeomVline"), logical(1)))
   expect_equal(ggplot2::layer_data(p, vline)$xintercept, 0.4)
 })
+
+test_that("the JumbleHRD plot takes its allele panel from the SNP table and leaves it off without one", {
+  td <- system.file("testdata", "gene_panel", package = "JumbleCNV")
+  if (td == "") td <- "inst/testdata/gene_panel"
+  skip_if(!file.exists(file.path(td, "reference.RDS")), "Fixture not found")
+  out <- tempfile(); dir.create(out)
+  res <- suppressMessages(run_jumble(file.path(td, "samples", "test_sample_1.counts.RDS"), file.path(td, "reference.RDS"),
+                                     output_dir = out, snp_vcf = file.path(td, "samples", "test_sample_1.vcf.gz"),
+                                     annotation_mode = "none"))
+  targets <- data.table::as.data.table(res$targets)
+  snp_table <- data.table::fread(file.path(out, "test_sample_1.jumble_snps.csv"))
+  tab <- compute_jumble_hrd(data.table::data.table(var_gain = 120, var_loss = 90, var_focal_gain = 20, var_focal_loss = 15))
+  expected <- JumbleCNV:::prepare_snp_data(data.table::copy(snp_table), data.table::copy(targets))$maf
+  expect_true(any(!is.na(expected)))
+  with_snps <- suppressWarnings(plot_hrd_sweep(tab, targets, NULL, snp_table = snp_table))
+  expect_length(with_snps$patches$plots, 1)
+  expect_equal(with_snps$patches$plots[[1]]$layers[[1]]$data$maf, expected)
+  without <- suppressWarnings(plot_hrd_sweep(tab, targets, NULL))
+  expect_length(without$patches$plots, 0)
+})

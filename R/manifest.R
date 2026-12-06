@@ -3,7 +3,7 @@
 #' Version of the set of output files and their columns documented in `inst/schema/output_schema.md`. Bumped when a
 #' column is removed or renamed or a file changes meaning; adding an optional column does not bump it.
 #' @noRd
-OUTPUT_SCHEMA_VERSION <- "8"
+OUTPUT_SCHEMA_VERSION <- "9"
 
 #' Build the Run Manifest
 #'
@@ -38,11 +38,9 @@ build_run_manifest <- function(sample_name, bam_file, reference_file, reference,
     genome = as.character(genome),
     input_file = base_or_na(bam_file),
     input_md5 = file_digest(bam_file),
-    input_kind = if (is.character(bam_file) && grepl("\\.(RDS|tsv|tsv\\.gz)$", bam_file, ignore.case = TRUE)) "counts" else "bam",
     reference_file = base_or_na(reference_file),
     reference_md5 = file_digest(reference_file),
     reference_bin_definition_md5 = if (!is.null(reference$ranges)) bin_definition_digest(reference$ranges) else NA_character_,
-    counts_bin_definition_md5 = if (!is.null(counts$ranges)) bin_definition_digest(counts$ranges) else NA_character_,
     reference_samples = if (!is.null(reference$samples)) as.character(length(reference$samples)) else NA_character_,
     reference_built = na_or(composition$built),
     reference_annotation = na_or(composition$annotation),

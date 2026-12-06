@@ -395,164 +395,6 @@ perform_segmentation <- function(targets, reference, alltargets, snp_table = NUL
   return(list(targets = targets, segments = segments, allelic = seg_res$allelic))
 }
 
-#' Compute Copy-Number Features and Add MAF to Targets
-#'
-#' Maps allele frequency data back to target bins, including local SNP background estimation for somatic
-#' variant filtering.
-#'
-#' @details
-#' This function performs two tasks:
-#'
-#' \strong{1. MAF mapping:} Maps the major allele fraction (column \code{maf}) from germline
-#' SNPs to target bins via genomic overlap. Also maps the 5 Mb-scale
-#' \code{long_median} from the 5 Mb binning (\code{\link{cn_feature_bins}}) back to target bins using
-#' nearest-neighbor matching.
-#'
-#' \strong{2. Local SNP background estimation:} Computes a per-bin
-#' \code{local_snp_bg} value representing the expected germline MAF in the
-#' neighborhood of each bin (`local_snp_bg` in the bins output; see \code{docs/METHODS.md} Section 7.2).
-#'
-#' The local SNP background is computed in two steps:
-#' \itemize{
-#'   \item \emph{Within-segment smoothing:} MAF values are smoothed with a
-#'     running median (k=9) within each CBS segment, then linearly
-#'     interpolated to fill gaps.
-#'   \item \emph{Cross-segment extrapolation:} Segments without any germline
-#'     SNP data inherit the background MAF of the adjacent segment with data whose log2
-#'     ratio is closer, as the more likely to share its allelic state. If no adjacent segments have data, a default of 0.5 (no
-#'     imbalance) is used.
-#' }
-#'
-#' @param targets Targets data.table
-#' @param snp_table SNP data.table
-#' @param reference Reference object
-#' @return The updated targets data.table.
-#' @noRd
-compute_maf_and_background <- function(targets, snp_table, reference) {
-  if (is.null(snp_table)) {
-    targets[, maf := as.numeric(NA)]
-    targets[, long_median := as.numeric(NA)]
-    targets[, local_snp_bg := as.numeric(NA)]
-    return(targets)
-  }
-
-  message("Mapping allele ratios to bins...")
-  genome_version <- if (!is.null(reference$genome)) reference$genome else "hg19"
-  bins_final <- cn_feature_bins(targets, snp_table, genome = genome_version)
-  targets[, long_median := as.numeric(NA)]
-  targets[, local_snp_bg := as.numeric(NA)]
-  if (!is.null(bins_final) && nrow(bins_final) > 0) {
-    br <- GenomicRanges::makeGRangesFromDataFrame(bins_final, seqnames.field = "chromosome", start.field = "start", end.field = "end")
-    tr <- GenomicRanges::makeGRangesFromDataFrame(targets, seqnames.field = "chromosome", start.field = "start", end.field = "end")
-    near_idx <- GenomicRanges::nearest(tr, br, select = "arbitrary", ignore.strand = TRUE)
-    
-    valid <- !is.na(near_idx)
-    if (any(valid)) {
-      targets[valid, long_median := bins_final$long_median[near_idx[valid]]]
-      targets[valid, local_snp_bg := bins_final$maf[near_idx[valid]]]
-    }
-  }
-  
-  # Map MAF to targets
-  snps_sub <- snp_table[allele_ratio > .02 & allele_ratio < .98]
-  snps_sub[, maf := 0.5 + abs(allele_ratio - 0.5)]
-  
-  targetranges <- GenomicRanges::makeGRangesFromDataFrame(targets,
-                                                          seqnames.field = "chromosome",
-                                                          start.field = "start",
-                                                          end.field = "end",
-                                                          ignore.strand = TRUE
-  )
-  snpranges <- GenomicRanges::makeGRangesFromDataFrame(snps_sub,
-                                                       seqnames.field = "chromosome",
-                                                       start.field = "start",
-                                                       end.field = "end",
-                                                       ignore.strand = TRUE
-  )
-  
-  hits <- GenomicRanges::findOverlaps(snpranges, targetranges)
-  
-  targets[, maf := as.numeric(NA)]
-  targets[S4Vectors::subjectHits(hits), maf := snps_sub[S4Vectors::queryHits(hits)]$maf]
-  
-  # Local germline background
-  # 1. Smooth within segment
-  targets[, local_snp_bg := as.numeric(NA)]
-  
-  safe_runmed <- function(x) {
-    valid <- !is.na(x)
-    n <- sum(valid)
-    if (n == 0) return(x)
-    if (n <= 2) {
-      x[valid] <- median(x[valid])
-      return(x)
-    }
-    k <- min(9, n)
-    if (k %% 2 == 0) k <- k - 1
-    x[valid] <- stats::runmed(x[valid], k)
-    return(x)
-  }
-  
-  targets[, local_snp_bg := safe_runmed(maf), by = segment]
-  
-  targets[, local_snp_bg := {
-    if (sum(!is.na(local_snp_bg)) >= 2) {
-      stats::approx(seq_len(.N), local_snp_bg, xout = seq_len(.N), rule = 2)$y
-    } else if (sum(!is.na(local_snp_bg)) == 1) {
-      rep(mean(local_snp_bg, na.rm = TRUE), .N)
-    } else {
-      rep(as.numeric(NA), .N)
-    }
-  }, by = segment]
-  
-  # 2. Extrapolate missing segments strictly from structurally adjacent valid logR boundaries
-  for (chr in unique(targets$chromosome)) {
-    chr_idx <- which(targets$chromosome == chr)
-    seg_ids <- unique(targets$segment[chr_idx])
-    if (length(seg_ids) == 0) next
-    
-    seg_summary <- lapply(seg_ids, function(s) {
-      idx <- which(targets$segment == s & targets$chromosome == chr)
-      list(segment = s, log2 = median(targets$smooth_log2[idx], na.rm = TRUE), bg = median(targets$local_snp_bg[idx], na.rm = TRUE))
-    })
-    seg_dt <- data.table::rbindlist(seg_summary)
-    
-    valid_indices <- which(!is.na(seg_dt$bg))
-    if (length(valid_indices) == 0) {
-      targets[chromosome == chr, local_snp_bg := 0.5]
-    } else {
-      for (i in which(is.na(seg_dt$bg))) {
-        left_idx <- valid_indices[valid_indices < i]
-        left_idx <- if (length(left_idx) > 0) max(left_idx) else NA
-        
-        right_idx <- valid_indices[valid_indices > i]
-        right_idx <- if (length(right_idx) > 0) min(right_idx) else NA
-        
-        if (is.na(left_idx)) {
-          best_bg <- seg_dt$bg[right_idx]
-        } else if (is.na(right_idx)) {
-          best_bg <- seg_dt$bg[left_idx]
-        } else {
-          dist_left <- abs(seg_dt$log2[i] - seg_dt$log2[left_idx])
-          dist_right <- abs(seg_dt$log2[i] - seg_dt$log2[right_idx])
-          if (is.na(dist_left) && is.na(dist_right)) {
-            best_bg <- seg_dt$bg[left_idx]
-          } else if (is.na(dist_left)) {
-            best_bg <- seg_dt$bg[right_idx]
-          } else if (is.na(dist_right)) {
-            best_bg <- seg_dt$bg[left_idx]
-          } else {
-            best_bg <- if (dist_left <= dist_right) seg_dt$bg[left_idx] else seg_dt$bg[right_idx]
-          }
-        }
-        targets[chromosome == chr & segment == seg_dt$segment[i], local_snp_bg := best_bg]
-      }
-    }
-  }
-  
-  return(targets)
-}
-
 #' Generate and Save Plots
 #'
 #' @param targets Targets data.table
@@ -597,7 +439,8 @@ generate_plots <- function(targets, segments, reference, output_dir,
     hrd_plot_file <- file.path(output_dir, paste0(sample_name, ".jumble_hrd.png"))
     tryCatch(
       {
-        plot_hrd_sweep(hrd_table, targets, hrd_plot_file, title = sample_name, variability = variability)
+        plot_hrd_sweep(hrd_table, targets, hrd_plot_file, title = sample_name, variability = variability,
+                       snp_table = snp_table)
       },
       error = function(e) {
         warning("Failed to create the JumbleHRD plot: ", conditionMessage(e))
@@ -607,40 +450,46 @@ generate_plots <- function(targets, segments, reference, output_dir,
 
 }
 
+# The columns of the bin, SNP and quality tables, in file order (inst/schema/output_schema.md); a column the run does
+# not have is left out
+BIN_FILE_COLUMNS <- c("bin", "seqnames", "start", "end", "is_target", "type", "chromosome", "mid", "gene", "bed_name", "gc",
+                 "count", "count_short", "band", "backbone_weight", "refmedian_short", "rawLR_short", "log2",
+                 "log2_short", "segment", "smooth_log2")
+SHORT_FILE_COLUMNS <- c("count_short", "refmedian_short", "rawLR_short", "log2_short")
+SNP_FILE_COLUMNS <- c("id", "chromosome", "start", "ref_allele", "alt_allele", "type", "RD", "AD", "DP", "allele_ratio",
+                 "population_af", "bin", "site_class", "normal_RD", "normal_AD", "normal_GT")
+QC_FILE_COLUMNS <- c("sample", "median_target_count", "noise", "noise_expected", "noise_residual", "gc_bias_raw",
+                "gc_bias_residual", "waviness", "dropout_fraction", "fitted_components", "allele_overdispersion",
+                "sex_from_snps")
+
 #' Save Analysis Results
 #'
+#' Writes the bin table, the SNP table and the quality table with the columns of the output schema.
+#'
 #' @param targets Targets data.table
-#' @param segments Segments data.table
 #' @param snp_table SNP table
 #' @param qc_metrics QC metrics table
 #' @param output_dir Output directory
 #' @param sample_name Sample name
-#' @param bam_file BAM file path
-#' @param reference_file Reference file path
-#' @param snp_vcf SNP VCF path
+#' @param short_fragment_track Whether the short-fragment columns are written.
 #' @return Invisibly returns NULL after writing result files.
 #' @noRd
-save_analysis_results <- function(targets, segments, snp_table, qc_metrics,
-                                  output_dir, sample_name, bam_file,
-                                  reference_file, snp_vcf) {
+save_analysis_results <- function(targets, snp_table, qc_metrics, output_dir, sample_name,
+                                  short_fragment_track = FALSE) {
   message("Saving results...")
-  
-  # Main CSV file
-  data.table::fwrite(targets, file.path(output_dir, paste0(
-    sample_name, ".jumble.csv"
-  )), sep = ",")
-  
-  # Save SNP table
+  columns_of <- function(tab, wanted) intersect(wanted, names(tab))
+
+  bin_columns <- if (isTRUE(short_fragment_track)) BIN_FILE_COLUMNS else setdiff(BIN_FILE_COLUMNS, SHORT_FILE_COLUMNS)
+  data.table::fwrite(targets[, columns_of(targets, bin_columns), with = FALSE],
+                     file.path(output_dir, paste0(sample_name, ".jumble.csv")), sep = ",")
+
   if (!is.null(snp_table)) {
-    snp_output_file <- file.path(output_dir, paste0(
-      sample_name, ".jumble_snps.csv"
-    ))
-    data.table::fwrite(snp_table, snp_output_file, sep = ",")
+    data.table::fwrite(snp_table[, columns_of(snp_table, SNP_FILE_COLUMNS), with = FALSE],
+                       file.path(output_dir, paste0(sample_name, ".jumble_snps.csv")), sep = ",")
   }
-  
-  # Save QC metrics
-  qc_output_file <- file.path(output_dir, paste0(sample_name, ".qc.csv"))
-  write_qc_metrics(qc_metrics, qc_output_file)
+
+  write_qc_metrics(qc_metrics[, columns_of(qc_metrics, QC_FILE_COLUMNS), with = FALSE],
+                   file.path(output_dir, paste0(sample_name, ".qc.csv")))
 }
 
 #' Export Analysis Files (CNR, CNS, SEG, GENES)
@@ -650,10 +499,9 @@ save_analysis_results <- function(targets, segments, snp_table, qc_metrics,
 #' @param output_dir Output directory
 #' @param sample_name Sample name
 #' @param reference Reference object (needed for annotation)
-#' @param snp_table SNP table (needed for annotation)
 #' @return Invisibly returns NULL after writing output files.
 #' @noRd
-export_analysis_files <- function(targets, segments, output_dir, sample_name, reference, snp_table) {
+export_analysis_files <- function(targets, segments, output_dir, sample_name, reference) {
   allgenes <- reference_annotation_table(reference, "allgenes")
   if (!"gene" %in% names(targets)) {
     targets[, gene := ""]
@@ -667,7 +515,7 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
     depth = count,
     log2,
     weight = 1,
-    gc, count, type
+    gc, type
   )]
   cnr[gene == "", gene := "-"]
   data.table::fwrite(cnr, file.path(output_dir, paste0(sample_name, ".cnr")),
@@ -692,11 +540,10 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
       probes = nbrOfLoci,
       relevance = ifelse(is.na(relevance), "", relevance)
     )]
-    # The allelic pass: heterozygous sites, their major allele ratio and imbalance, and what made each breakpoint
+    # The allelic pass: heterozygous sites, their major allele ratio and imbalance
     seg_col <- function(name, missing) if (name %in% names(segments)) segments[[name]] else rep(missing, nrow(segments))
     cns[, `:=`(n_het = seg_col("n_het", NA_integer_), major_allele_ratio = seg_col("major_allele_ratio", NA_real_),
-               allelic_imbalance = seg_col("allelic_imbalance", NA_real_), breakpoint_source = seg_col("bp_source", NA_character_),
-               breakpoint_lo = seg_col("bp_lo", NA_real_), breakpoint_hi = seg_col("bp_hi", NA_real_))]
+               allelic_imbalance = seg_col("allelic_imbalance", NA_real_))]
     data.table::fwrite(cns, file.path(output_dir, paste0(sample_name, ".cns")),
                        sep = "\t"
     )
@@ -710,8 +557,7 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
       loc.start = start_pos,
       loc.end = end_pos,
       num.mark = nbrOfLoci,
-      seg.mean = mean,
-      C = as.numeric(NA)
+      seg.mean = mean
     )]
     seg[, chrom := stringr::str_replace(chrom, "Y", "24")]
     seg[, chrom := stringr::str_replace(chrom, "X", "23")]
@@ -755,43 +601,16 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
       gene_metrics <- mapped[, .(
         band = paste(unique(band[band != "" & band != "-"]), collapse = "-"),
         n_bins = as.integer(.N),
-        exonic_bins = as.integer(sum(type == "exonic", na.rm = TRUE)),
         depth = as.integer(round(safe_median(count))),
         segments = as.integer(data.table::uniqueN(segment, na.rm = TRUE)),
         segmented_median = as.numeric(round(safe_median(seg_values(seg_mean, type)), 3)),
         segmented_min = as.numeric(round(safe_min(seg_values(seg_mean, type)), 3)),
-        segmented_max = as.numeric(round(safe_max(seg_values(seg_mean, type)), 3)),
-        segmented_armlevel = as.numeric(round(safe_median(2^long_median), 3)),
-        smooth_maf = as.numeric(round(safe_median(local_snp_bg), 3))
+        segmented_max = as.numeric(round(safe_max(seg_values(seg_mean, type)), 3))
       ), by = .(gene_symbol, chromosome, gene_start, gene_end)]
       data.table::setnames(gene_metrics, c("gene_symbol", "gene_start", "gene_end"), c("gene", "start", "end"))
       gene_metrics[, `:=`(start = as.numeric(start), end = as.numeric(end))]
       
       gene_metrics <- gene_metrics[gene != "" & !is.na(gene)]
-      
-      # Natively compute SNP metrics for gene table
-      if (!is.null(snp_table) && nrow(snp_table) > 0) {
-        gene_gr <- GenomicRanges::makeGRangesFromDataFrame(gene_metrics, seqnames.field = "chromosome", start.field = "start", end.field = "end")
-        snps_sub <- snp_table[allele_ratio > .02 & allele_ratio < .98]
-        snps_sub[, maf := 0.5 + abs(allele_ratio - 0.5)]
-        snp_gr <- GenomicRanges::makeGRangesFromDataFrame(snps_sub, seqnames.field = "chromosome", start.field = "start", end.field = "end", ignore.strand=TRUE)
-        
-        snp_ov <- data.table::as.data.table(GenomicRanges::findOverlaps(gene_gr, snp_gr))
-        if (nrow(snp_ov) > 0) {
-          snp_merge <- data.table::data.table(g_idx = snp_ov$queryHits, maf = snps_sub$maf[snp_ov$subjectHits])
-          snp_agg <- snp_merge[, .(snps = .N, maf = round(median(maf, na.rm = TRUE), 3)), by = g_idx]
-          gene_metrics[, snps := 0]
-          gene_metrics[, maf := as.numeric(NA)]
-          gene_metrics[snp_agg$g_idx, snps := snp_agg$snps]
-          gene_metrics[snp_agg$g_idx, maf := snp_agg$maf]
-        } else {
-          gene_metrics[, snps := 0]
-          gene_metrics[, maf := as.numeric(NA)]
-        }
-      } else {
-        gene_metrics[, snps := 0]
-        gene_metrics[, maf := as.numeric(NA)]
-      }
       
       # Order strictly by genomic location (factorizing chrom to avoid stringsort 1, 10, 2)
       chrom_levels <- c(as.character(1:22), "X", "Y")
@@ -799,7 +618,8 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
       gene_metrics <- gene_metrics[order(chr_factor, start)]
       gene_metrics[, chr_factor := NULL]
       
-      data.table::setcolorder(gene_metrics, c("gene", "chromosome", "start", "end", "band", "n_bins", "exonic_bins", "depth", "segments", "segmented_median", "segmented_min", "segmented_max", "segmented_armlevel", "snps", "maf", "smooth_maf"))
+      data.table::setcolorder(gene_metrics, c("gene", "chromosome", "start", "end", "band", "n_bins", "depth", "segments",
+                                              "segmented_median", "segmented_min", "segmented_max"))
       
       data.table::fwrite(gene_metrics, file.path(output_dir, paste0(sample_name, ".genes.csv")), sep = ",")
     }
@@ -836,8 +656,8 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
 #'   applied to the same features as JumbleHRD and written as \code{<sample>.custom_hrd.csv}, beside the bundled
 #'   model's \code{<sample>.jumble_hrd.csv}.
 #' @param tumour_fraction Optional externally supplied tumour DNA fraction between 0 and 1;
-#'   the value is recorded in the QC table (`tumour_fraction`, `tumour_fraction_source = "external"`) and the
-#'   manifest, and the feature-sweep row nearest to it is flagged (`at_supplied_fraction`).
+#'   the value is recorded in the manifest (`tumour_fraction_supplied`), and the score-sweep row nearest to it is
+#'   flagged (`at_supplied_fraction`).
 #' @param exclude_long_fragments If \code{TRUE}, the count of fragments of up to 300 bp (\code{count_medium}) is
 #'   the depth signal for the query and the reference samples, in place of the count of fragments up to 1,000 bp.
 #'   \code{NULL} (default) follows the reference, which carries the choice made in \code{\link{build_reference}};
@@ -846,8 +666,8 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
 #'   and are then not counted. Stops when the query or a reference sample holds no \code{count_medium}.
 #' @param short_fragment_track If TRUE, also normalise the short-fragment count
 #'   (fragments <= 150 bp) into \code{log2_short}. A research option, off by
-#'   default; when off, \code{refmedian_short}, \code{rawLR_short} and
-#'   \code{log2_short} are \code{NA}. The counts are unaffected.
+#'   default; when off, \code{<sample>.jumble.csv} carries none of the
+#'   short-fragment columns. The primary signal is unaffected.
 #' @param prefix Optional prefix for the output file names; when given it replaces the name derived from the input
 #'   file (\code{<prefix>.jumble.csv}, \code{<prefix>.png}, ...). The SNP VCF column is still matched on the input
 #'   file name. Contributed by Sarath Murugan.
@@ -1038,8 +858,6 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
     sample_name <- sub("\\.bam$", "", sample_name, ignore.case = TRUE)
   }
   
-  # 9. Allele ratios and the local germline background on the target bins
-  targets <- compute_maf_and_background(targets, snp_table, reference)
   # 9a. Within-arm copy-number variability (docs/METHODS.md 6.5): no SNPs, models or fraction needed
   variability <- compute_cn_variability(targets, genome = if (!is.null(reference$genome)) reference$genome else "hg19")
   
@@ -1065,16 +883,9 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
     fitted_components = if (is.null(fitted_components)) NA_integer_ else fitted_components
   )
   
-  # 10b. Externally supplied tumour DNA fraction
-  qc_metrics[, `:=`(tumour_fraction = if (is.null(tumour_fraction)) NA_real_ else tumour_fraction,
-                    tumour_fraction_source = if (is.null(tumour_fraction)) NA_character_ else "external",
-                    snp_mode = snp_mode, snp_input = snp_input,
-                    allele_overdispersion = if (is.null(allelic)) NA_real_ else round(allelic$phi, 2),
-                    allelic_breakpoints = if (is.null(allelic)) NA_integer_ else as.integer(allelic$n_breakpoints),
+  # 10b. The allelic pass's measures
+  qc_metrics[, `:=`(allele_overdispersion = if (is.null(allelic)) NA_real_ else round(allelic$phi, 2),
                     sex_from_snps = sex_from_snps)]
-  if (!is.null(snp_table) && nrow(snp_table) > 0 && "bin" %in% names(snp_table)) {
-    snp_table[, segment := targets$segment[bin]]
-  }
   data.table::fwrite(variability, file.path(output_dir, paste0(sample_name, ".cn_variability.csv")))
   # 10c. JumbleHRD over the sweep of assumed fractions and the cancer types (R/hrd_model.R); no state is assigned
   mark_supplied <- function(tab) {
@@ -1096,11 +907,10 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
                  gene_table = gene_table)
   
   # 12. Save Results
-  save_analysis_results(targets, segments, snp_table, qc_metrics,
-                        output_dir, sample_name, bam_file,
-                        reference_file, snp_vcf)
+  save_analysis_results(targets, snp_table, qc_metrics, output_dir, sample_name,
+                        short_fragment_track = short_fragment_track)
   
-  export_analysis_files(targets, segments, output_dir, sample_name, reference, snp_table)
+  export_analysis_files(targets, segments, output_dir, sample_name, reference)
 
   # 13. Run manifest (versions, inputs by base name and digest, bin-definition digests, parameters)
   manifest <- build_run_manifest(sample_name, bam_file, reference_file, reference, counts, snp_vcf, somatic_vcf,

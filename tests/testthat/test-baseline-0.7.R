@@ -53,7 +53,6 @@ for (sample in c("test_sample_1", "test_sample_2")) {
 
       # normalised log2 per bin
       expect_equal(cur$log2, b_targets$log2, tolerance = TOL$log2_abs, info = "log2 per bin")
-      expect_equal(cur$log2_short, b_targets$log2_short, tolerance = TOL$log2_abs, info = "log2_short per bin")
 
       # segmentation: baseline breakpoints matched within TOL$breakpoint_bins bins
       bp_base <- breakpoints(b_targets); bp_cur <- breakpoints(cur)

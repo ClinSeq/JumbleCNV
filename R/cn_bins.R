@@ -6,44 +6,18 @@
 #' The multi-scale binning that \code{\link{compute_cn_variability}} measures on:
 #' target log2 aggregated to 1 Mb bins and re-averaged by segment, mapped to 5 Mb bins from the arm definitions
 #' (centromeric bins dropped, median per bin), with the arm median and the 25 Mb running median (five bins) within
-#' each chromosome. With SNPs, a bin needs both a log ratio and an allele ratio.
+#' each chromosome.
 #'
 #' @param targets Targets data.table with \code{chromosome}, \code{start}, \code{end}, \code{log2} and \code{segment}.
-#' @param snps Optional SNP table (allele ratios).
+#' @param snps Must be \code{NULL}.
 #' @param genome Genome build for the arm definitions.
-#' @return data.table of 5 Mb bins with \code{log2}, \code{maf}, \code{arm_median} and \code{long_median}.
+#' @return data.table of 5 Mb bins with \code{log2}, \code{arm_median} and \code{long_median}.
 #' @importFrom stats median quantile runmed
 #' @noRd
 cn_feature_bins <- function(targets, snps = NULL, genome = "hg19") {
+    if (!is.null(snps)) stop("cn_feature_bins() takes no SNP table; call it with snps = NULL.", call. = FALSE)
     # 1. 1MB Binning of Targets ----------------------------------------------
-    # parsing targets
     targets_sub <- targets[chromosome %in% c(1:22, "X", "Y") & !is.na(log2)]
-
-    # parsing snps (if available) - map to targets first
-    if (!is.null(snps) && nrow(snps) > 0) {
-        snps_sub <- snps[chromosome %in% c(1:22, "X", "Y")][allele_ratio > .02 & allele_ratio < .98]
-        snps_sub[, maf := 0.5 + abs(allele_ratio - 0.5)]
-
-        # Map MAF to targets
-        targetranges <- makeGRangesFromDataFrame(targets_sub,
-            seqnames.field = "chromosome",
-            start.field = "start",
-            end.field = "end",
-            ignore.strand = TRUE
-        )
-        snpranges <- makeGRangesFromDataFrame(snps_sub, keep.extra.columns = TRUE)
-
-        overlap <- as.data.table(findOverlaps(snpranges, targetranges))
-
-        # Initialize maf column in targets
-        targets_sub[, maf := as.numeric(NA)]
-
-        if (nrow(overlap) > 0) {
-            targets_sub[overlap$subjectHits, maf := snps_sub[overlap$queryHits]$maf]
-        }
-    } else {
-        targets_sub[, maf := as.numeric(NA)]
-    }
 
     # Each bin is assigned to the megabase position nearest its midpoint
     targets_binned <- copy(targets_sub)
@@ -51,10 +25,9 @@ cn_feature_bins <- function(targets, snps = NULL, genome = "hg19") {
     targets_binned[, pos := paste0(chromosome, ":", start_mb / 1e6)]
 
     # Aggregate per 1MB bin (targets_mb)
-    # Median log2, maf, and segment per 1MB bin
+    # Median log2 and segment per 1MB bin
     targets_mb <- targets_binned[, .(
         log2 = median(log2, na.rm = TRUE),
-        maf = median(maf, na.rm = TRUE),
         segment = if (all(is.na(segment))) as.numeric(NA) else round(median(segment, na.rm = TRUE)),
         start = unique(start_mb),
         end = unique(start_mb)
@@ -62,7 +35,6 @@ cn_feature_bins <- function(targets, snps = NULL, genome = "hg19") {
 
     # Every megabase bin of a segment takes the segment's median log2
     targets_mb[, log2 := median(log2, na.rm = TRUE), by = segment]
-    targets_mb[, maf := median(maf, na.rm = TRUE), by = segment]
 
     targets_mb <- targets_mb[!is.na(log2)]
 
@@ -117,23 +89,15 @@ cn_feature_bins <- function(targets, snps = NULL, genome = "hg19") {
     targets_mb[, tid := seq_len(.N)]
 
     # Join overlap with targets
-    ov_vals <- merge(overlap, targets_mb[, .(tid, log2, maf)], by.x = "subjectHits", by.y = "tid")
+    ov_vals <- merge(overlap, targets_mb[, .(tid, log2)], by.x = "subjectHits", by.y = "tid")
 
     # Compute medians per bin
-    bin_stats <- ov_vals[, .(
-        log2 = median(log2, na.rm = TRUE),
-        maf = median(maf, na.rm = TRUE)
-    ), by = .(queryHits)]
+    bin_stats <- ov_vals[, .(log2 = median(log2, na.rm = TRUE)), by = .(queryHits)]
 
     # Merge back to binning
     bins_final <- merge(binning, bin_stats, by.x = "bid", by.y = "queryHits", all.x = TRUE)
 
-    # Filter valid bins: must have log2; maf only required when SNPs are available
-    if (all(is.na(bins_final$maf))) {
-      bins_final <- bins_final[!is.na(log2)]
-    } else {
-      bins_final <- bins_final[!is.na(log2) & !is.na(maf)]
-    }
+    bins_final <- bins_final[!is.na(log2)]
 
     # 4. Compute Features ----------------------------------------------------
     bins_final[, arm_median := median(log2, na.rm = TRUE), by = arm]

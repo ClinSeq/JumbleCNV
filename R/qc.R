@@ -2,8 +2,7 @@
 #'
 #' The sample-level quality table (`docs/QC_METRICS.md`, `docs/METHODS.md` 8). Every measurement is a property of the
 #' sample's own counts, its corrected log ratios or the fit that produced them, in linear fraction units where it is a
-#' measurement. The SNP-derived provenance columns are appended by
-#' `run_jumble()`.
+#' measurement. `run_jumble()` appends `allele_overdispersion` and `sex_from_snps`.
 #'
 #' @param targets Targets data.table after normalisation (counts, `gc`, `rawLR`, `refmedian`, `log2`,
 #'   `backbone_weight`, `gene`, `is_target`, `is_tiled`), in genomic order.

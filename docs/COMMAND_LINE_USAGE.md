@@ -100,7 +100,7 @@ Rscript jumble-run.R -r reference.RDS -b sample.bam -v germline.vcf.gz -s somati
 **Options:**
 - `-r, --reference FILE`: Reference file (required)
 - `-b, --bam FILE`: Input BAM or .counts.RDS file (required)
-- `-v, --vcf FILE`: Germline SNP VCF file for allele ratios and copy-number features (optional)
+- `-v, --vcf FILE`: Germline SNP VCF file for allele ratios and the allelic pass of the segmentation (optional)
 - `-s, --somatic FILE`: Somatic VCF file for mutation overlay on plots (optional)
 - `-o, --output DIR`: Output directory [default: current directory]
 - `-m, --model FILE`: Model for the `hrd` slot, applied to the copy-number features (optional; applied beside the bundled JumbleHRD model)
@@ -117,7 +117,7 @@ Rscript jumble-run.R -r reference.RDS -b sample.bam -v germline.vcf.gz -s somati
 **Output files:**
 - `<sample>.jumble.csv` - Normalized bin-level copy number data
 - `<sample>.cns`, `<sample>.cnr`, `<sample>.seg` - Segments and bins in CNVkit and SEG layouts
-- `<sample>.qc.csv` - QC metrics (21 columns, always generated)
+- `<sample>.qc.csv` - QC metrics (12 columns, always generated)
 - `<sample>.manifest.tsv` - Versions, inputs and parameters of the run
 - `<sample>.cn_variability.csv` - Within-arm copy-number variability
 - `<sample>.jumble_hrd.csv` - JumbleHRD score by assumed tumour DNA fraction and cancer type
