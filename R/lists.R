@@ -29,13 +29,22 @@ split_symbols <- function(x) {
   lapply(strsplit(x, "[|;,]"), function(s) setdiff(trimws(s), ""))
 }
 
-#' Read and check a gene list
+#' Read and Check a Gene List
+#'
+#' Reads a gene list as \code{run_jumble(gene_list = )} takes it: one row per gene symbol, with an optional Ensembl
+#' gene identifier, previous symbols and a label.
 #'
 #' @param gene_list `NULL`, a data frame, or the path to a tab- or comma-separated file with a `symbol` column and,
-#'   optionally, `ensembl_gene_id`, `previous_symbols` and `label`.
-#' @return `NULL`, or a data.table with one row per symbol: `symbol`, `ensembl_gene_id`, `previous_symbols` (a list),
-#'   `label` (several labels of one symbol joined by "/").
-#' @noRd
+#'   optionally, `ensembl_gene_id`, `previous_symbols` (separated by `|`, `;` or `,`) and `label` (letters, digits and
+#'   `_ . -`).
+#' @return `NULL` for `NULL`, or a data.table with one row per symbol: `symbol`, `ensembl_gene_id`,
+#'   `previous_symbols` (a list), `label` (several labels of one symbol joined by "/"). A list without symbols, or with
+#'   a label holding other characters, is an error.
+#' @examples
+#' gl <- read_gene_list(data.frame(symbol = c("BRCA2", "PTEN"), previous_symbols = c("FANCD1", ""),
+#'                                 label = c("HRR", NA)))
+#' gl
+#' @export
 read_gene_list <- function(gene_list) {
   gl <- read_list_table(gene_list, "gene_list")
   if (is.null(gl)) return(NULL)
@@ -99,22 +108,35 @@ resolve_gene_list <- function(gl, allgenes) {
   merge(placed[, .(symbol, name, gene_id, chromosome, start, end)], gl[, .(symbol, label)], by = "symbol")
 }
 
-#' Names under which a gene list's genes may appear in a variant annotation or a bin table
-#' @noRd
+#' Names of a Gene List's Genes
+#'
+#' The names under which a gene list's genes may appear in a variant annotation or a bin table: the symbols, the
+#' previous symbols and the values of a `name` column where the table has one.
+#'
+#' @param gl A gene list as \code{\link{read_gene_list}} returns it, or `NULL`.
+#' @return A character vector of distinct names; empty for `NULL`.
+#' @examples
+#' gene_list_names(read_gene_list(data.frame(symbol = "BRCA2", previous_symbols = "FANCD1")))
+#' @export
 gene_list_names <- function(gl) {
   if (is.null(gl)) return(character(0))
   unique(c(gl$symbol, if ("previous_symbols" %in% names(gl)) unlist(gl$previous_symbols), if ("name" %in% names(gl)) gl$name))
 }
 
-#' Read and check a hotspot list
+#' Read and Check a Hotspot List
 #'
-#' Two kinds of row, in one table or two files read together: protein rows (`symbol`, `protein_start`, optionally
-#' `protein_end`, `consequence` = `missense` or `inframe`, optionally `transcript`) and genomic rows (`chromosome`,
-#' `start`, optionally `end`, `ref`, `alt`).
+#' Reads a hotspot list as \code{run_jumble(hotspot_list = )} takes it. Two kinds of row, in one table or two files
+#' read together: protein rows (`symbol`, `protein_start`, optionally `protein_end`, `consequence` = `missense` or
+#' `inframe`, optionally `transcript`) and genomic rows (`chromosome`, `start`, optionally `end`, `ref`, `alt`).
 #'
 #' @param hotspot_list `NULL`, a data frame, or the path to a tab- or comma-separated file.
-#' @return `NULL`, or a list with `protein` and `genomic` data.tables (either may have no rows).
-#' @noRd
+#' @return `NULL` for `NULL`, or a list with `protein` and `genomic` data.tables (either may have no rows).
+#' @examples
+#' hl <- read_hotspot_list(data.frame(symbol = c("KRAS", NA), protein_start = c(12, NA),
+#'                                    consequence = c("missense", NA), chromosome = c(NA, "7"),
+#'                                    start = c(NA, 140453136), ref = c(NA, "A"), alt = c(NA, "T")))
+#' hl
+#' @export
 read_hotspot_list <- function(hotspot_list) {
   hl <- read_list_table(hotspot_list, "hotspot_list")
   if (is.null(hl)) return(NULL)
@@ -167,7 +189,7 @@ protein_span <- function(x) {
   list(start = start, end = end)
 }
 
-#' Which variants a hotspot list names
+#' Which Variants a Hotspot List Names
 #'
 #' A protein row names a variant in its gene (VEP `SYMBOL`) whose protein positions lie inside the row's range and
 #' whose consequence is of the row's class (`missense_variant`; `inframe_insertion` or `inframe_deletion`); when the
@@ -176,9 +198,17 @@ protein_span <- function(x) {
 #'
 #' @param dt Variants with `chromosome`, `start`, `REF`, `ALT`, `SYMBOL`, `Consequence`, `Protein_position` and
 #'   optionally `Feature`.
-#' @param hl Output of `read_hotspot_list()`.
+#' @param hl A hotspot list as \code{\link{read_hotspot_list}} returns it, or `NULL` (nothing is named).
 #' @return A logical vector, one value per variant.
-#' @noRd
+#' @examples
+#' hl <- read_hotspot_list(data.frame(symbol = c("KRAS", NA), protein_start = c(12, NA),
+#'                                    consequence = c("missense", NA), chromosome = c(NA, "7"),
+#'                                    start = c(NA, 140453136), ref = c(NA, "A"), alt = c(NA, "T")))
+#' v <- data.frame(chromosome = c("12", "7", "17"), start = c(25398284, 140453136, 7577120),
+#'                 REF = c("C", "A", "C"), ALT = "T", SYMBOL = c("KRAS", "BRAF", "TP53"),
+#'                 Consequence = "missense_variant", Protein_position = c("12", "600", "273"))
+#' match_hotspots(v, hl)
+#' @export
 match_hotspots <- function(dt, hl) {
   n <- nrow(dt)
   hit <- rep(FALSE, n)

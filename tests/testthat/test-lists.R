@@ -140,3 +140,10 @@ test_that("a gene list stored in an older reference is not used", {
   expect_message(norm <- JumbleCNV:::normalize_reference_object(ref), "not used")
   expect_null(norm$annotation_resources$cancergenes_clinseq)
 })
+
+test_that("the list and score-table helpers other packages call are exported", {
+  root <- dirname(system.file("NAMESPACE", package = "JumbleCNV"))
+  exports <- parseNamespaceFile(basename(root), dirname(root))$exports
+  expect_true(all(c("read_gene_list", "read_hotspot_list", "match_hotspots", "gene_list_names",
+                    "check_hrd_score_table") %in% exports))
+})

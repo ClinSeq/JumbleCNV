@@ -933,11 +933,15 @@ create_snp_plots <- function(targets, cancergenes_summary, chroms, chroms_order,
 
 #' Check a JumbleHRD Score Table
 #'
-#' A table as \code{compute_jumble_hrd()} returns it or \code{<sample>.jumble_hrd.csv} holds it: at least one row, a
-#' numeric \code{fraction} column, and a column for one or more of \code{jumble_hrd_cancer_types()}, numeric or empty.
+#' A table as \code{\link{compute_jumble_hrd}} returns it or \code{<sample>.jumble_hrd.csv} holds it: at least one
+#' row, a numeric \code{fraction} column, and a column for one or more of \code{\link{jumble_hrd_cancer_types}},
+#' numeric or empty.
 #' @param tab A data frame.
 #' @return The table as a data.table; an error otherwise.
-#' @noRd
+#' @examples
+#' v <- data.table::data.table(var_gain = 120, var_loss = 90, var_focal_gain = 20, var_focal_loss = 15)
+#' check_hrd_score_table(compute_jumble_hrd(v, fractions = c(0.3, 0.6)))
+#' @export
 check_hrd_score_table <- function(tab) {
   tab <- data.table::as.data.table(tab)
   types <- intersect(jumble_hrd_cancer_types(), names(tab))
