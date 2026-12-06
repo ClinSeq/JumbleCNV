@@ -19,6 +19,41 @@ naive_tmax <- function(x, min_width = 2) {
   list(t = best, i = arg[1], j = arg[2])
 }
 
+# R reference of the permutation kernel: the same Fisher-Yates shuffle on the key's uniform stream (C_cbs_unif), the
+# maximal arc value over the hybrid's short arcs (or all arcs) that the span rule admits, an exceedance when it
+# reaches v_obs within 1e-12
+ref_perm <- function(x, nperm, min_width, kmax, v_obs, r, bdry, key, pos = NULL, min_span = 0) {
+  m <- length(x); y <- x; kend <- m - min_width
+  u <- .Call(JumbleCNV:::C_cbs_unif, key, as.integer(nperm * (m - 1))); ui <- 0
+  all_short <- 2 * kmax + 1 >= m - 1 || kmax >= kend
+  ks <- if (all_short) min_width:kend else c(min_width:min(kmax, kend), max(m - kmax, min_width):kend)
+  # per arc length k, the arcs x[(j-k+1):j] that the span rule admits: the arc, the markers before it and the markers
+  # after it each span at least min_span (an empty piece is admitted)
+  adm <- lapply(seq_len(m), function(k) {
+    j <- k:m; i <- j - k
+    if (is.null(pos)) return(rep(TRUE, length(j)))
+    pos[j] - pos[i + 1] >= min_span & (i == 0 | pos[pmax(i, 1)] - pos[1] >= min_span) &
+      (j == m | pos[m] - pos[pmin(j + 1, m)] >= min_span)
+  })
+  exceed <- 0; done <- 0; outcome <- -1; next_b <- 1
+  for (p in seq_len(nperm)) {
+    for (i in (m - 1):1) { ui <- ui + 1; j <- floor(u[ui] * (i + 1)); t <- y[i + 1]; y[i + 1] <- y[j + 1]; y[j + 1] <- t }
+    S <- c(0, cumsum(y)); mu <- S[m + 1] / m
+    v <- max(vapply(ks, function(k) {
+      j <- (k:m)[adm[[k]]]
+      if (length(j)) max((S[j + 1] - S[j - k + 1] - k * mu)^2) / (k * (m - k)) else -1
+    }, 0))
+    if (v >= v_obs * (1 - 1e-12)) exceed <- exceed + 1
+    done <- p
+    if (exceed >= r) { outcome <- 0; break }
+    if (length(bdry)) {
+      while (next_b <= length(bdry) && bdry[next_b] < p) next_b <- next_b + 1
+      if (next_b <= length(bdry) && bdry[next_b] == p && exceed < next_b) { outcome <- 1; break }
+    }
+  }
+  c(exceed, done, outcome)
+}
+
 test_that("the C statistic equals the naive maximal t statistic over all arcs", {
   set.seed(3)
   for (rep in 1:8) {
@@ -84,28 +119,6 @@ test_that("the sequential boundary found by bisection equals its definition", {
 })
 
 test_that("the permutation kernel counts exceedances exactly as the maximal-arc definition", {
-  # R reference: the same Fisher-Yates shuffle on the key's uniform stream (C_cbs_unif), the maximal arc value over
-  # the hybrid's short arcs (or all arcs), an exceedance when it reaches v_obs within 1e-12
-  ref_perm <- function(x, nperm, min_width, kmax, v_obs, r, bdry, key) {
-    m <- length(x); y <- x; kend <- m - min_width
-    u <- .Call(JumbleCNV:::C_cbs_unif, key, as.integer(nperm * (m - 1))); ui <- 0
-    all_short <- 2 * kmax + 1 >= m - 1 || kmax >= kend
-    ks <- if (all_short) min_width:kend else c(min_width:min(kmax, kend), max(m - kmax, min_width):kend)
-    exceed <- 0; done <- 0; outcome <- -1; next_b <- 1
-    for (p in seq_len(nperm)) {
-      for (i in (m - 1):1) { ui <- ui + 1; j <- floor(u[ui] * (i + 1)); t <- y[i + 1]; y[i + 1] <- y[j + 1]; y[j + 1] <- t }
-      S <- c(0, cumsum(y)); mu <- S[m + 1] / m
-      v <- max(vapply(ks, function(k) { j <- k:m; max((S[j + 1] - S[j - k + 1] - k * mu)^2) / (k * (m - k)) }, 0))
-      if (v >= v_obs * (1 - 1e-12)) exceed <- exceed + 1
-      done <- p
-      if (exceed >= r) { outcome <- 0; break }
-      if (length(bdry)) {
-        while (next_b <= length(bdry) && bdry[next_b] < p) next_b <- next_b + 1
-        if (next_b <= length(bdry) && bdry[next_b] == p && exceed < next_b) { outcome <- 1; break }
-      }
-    }
-    c(exceed, done, outcome)
-  }
   set.seed(11)
   for (rep in 1:6) {
     m <- sample(c(20L, 30L, 45L), 1); x <- rnorm(m) + rep(c(0, 1.5, 0), c(m %/% 2, 4, m - m %/% 2 - 4))
@@ -184,7 +197,7 @@ test_that("with positions, no split leaves a piece shorter than min_span, and th
   expect_identical(JumbleCNV:::cbs_changepoints(x, pos = pos, min_span = 5e6), c(30L, 36L))
   # at 6 Mb the 6-marker piece is too short, and the strongest admissible split is not accepted or lies elsewhere
   cuts <- JumbleCNV:::cbs_changepoints(x, pos = pos, min_span = 6e6)
-  if (length(cuts) > 1) for (q in seq_len(length(cuts) - 1)) expect_gte(pos[cuts[q + 1]] - pos[cuts[q] + 1], 6e6)
+  b <- c(0L, cuts, length(x)); for (q in seq_len(length(b) - 1)) expect_gte(pos[b[q + 1]] - pos[b[q] + 1], 6e6)
   expect_false(identical(cuts, c(30L, 36L)))
   # the C statistic reports no admissible split when every arc would leave a short piece
   s <- .Call(JumbleCNV:::C_cbs_stat, x[1:10], 2L, 25L, pos[1:10], 20e6)
@@ -194,16 +207,21 @@ test_that("with positions, no split leaves a piece shorter than min_span, and th
 })
 
 test_that("the permutation kernel enumerates the same admissible arcs as the statistic", {
-  # with a span rule the maximal admissible arc value is never exceeded by the unpermuted series itself (a tie counts
-  # as an exceedance), and is exceeded by a permutation only through an admissible arc
+  # with a span rule the permutations shuffle the values over the fixed positions and count an exceedance only through
+  # an arc the rule admits (the arc, and the markers before and after it): the counts equal the R reference's on the
+  # same shuffles, and differ from the counts over all arcs
   set.seed(22)
   x <- c(rnorm(20, sd = 0.3), rnorm(3, 1.5, 0.3), rnorm(20, sd = 0.3))
   pos <- c(seq(0, by = 1e6, length.out = 20), 20.2e6, 20.4e6, 20.6e6, seq(21e6, by = 1e6, length.out = 20))
   s <- .Call(JumbleCNV:::C_cbs_stat, x, 2L, 43L, pos, 2e6)
   expect_false(s[2] == 20 && s[3] == 23)                   # the 0.4 Mb piece cannot be an arc of its own
-  # a permutation that is the identity reproduces the observed admissible maximum: one exceedance
-  one <- .Call(JumbleCNV:::C_cbs_perm, x, 1L, 2L, 43L, s[7], 5L, integer(0), c(1, 0, 43), pos, 2e6)
-  expect_true(one[1] %in% c(0, 1))
+  differs <- FALSE
+  for (kmax in c(5L, 43L)) for (v in s[7] * c(0.25, 0.5, 1)) {
+    a <- .Call(JumbleCNV:::C_cbs_perm, x, 100L, 2L, kmax, v, 101L, integer(0), c(1, 0, 43), pos, 2e6)
+    expect_equal(a, ref_perm(x, 100L, 2L, kmax, v, 101L, integer(0), c(1, 0, 43), pos, 2e6))
+    differs <- differs || a[1] != ref_perm(x, 100L, 2L, kmax, v, 101L, integer(0), c(1, 0, 43))[1]
+  }
+  expect_true(differs)
 })
 
 test_that("a gap of max_gap or more cuts the series before anything is tested", {

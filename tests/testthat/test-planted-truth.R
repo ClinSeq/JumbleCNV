@@ -53,9 +53,15 @@ test_that("planted copy-number events are recovered in test_sample_1 (tumour fra
   loss <- ev[tumour_copies == 1]$observed_contrast
   amp <- ev[tumour_copies == 10]$observed_contrast
   expect_lt(del, loss); expect_lt(loss, -0.2); expect_gt(amp, 1.0)
-  # segmentation separates the events
-  seg <- data.table::as.data.table(r$res$segments)
-  expect_gte(nrow(seg), 3)
+  # segmentation separates the homozygous deletion and the amplification: no target bin outside the event shares a
+  # segment with a target bin inside it
+  tg <- r$targets
+  for (lbl in c("homozygous deletion", "amplification")) {
+    e <- truth[grepl(lbl, label)]
+    in_e <- tg$chromosome == as.character(e$chromosome) & tg$end >= e$start & tg$start <= e$end
+    expect_false(anyNA(tg$segment[in_e]), info = lbl)
+    expect_false(any(tg$segment[!in_e] %in% tg$segment[in_e]), info = lbl)
+  }
 })
 
 test_that("planted allelic imbalance is visible in test_sample_1's SNPs", {
@@ -103,21 +109,19 @@ test_that("planted copy-number events are recovered in test_sample_2 (tumour fra
 })
 
 test_that("the fixture counts are the fragment-midpoint counts of all facing pairs in the fixture BAM", {
-  # Duplicate and QC-fail pairs are counted like any other pair; secondary and supplementary records are not.
+  # Duplicate and QC-fail pairs are counted like any other pair; secondary and supplementary records are not. The
+  # midpoint is `start + length %/% 2`, one base to the left for a fragment of even length whose first read is on the
+  # reverse strand.
   td <- fixture_dir()
   frags <- data.table::fread(text = readLines(gzfile(file.path(td, "truth", "test_sample_1_fragments.tsv.gz"))))
   counts <- readRDS(file.path(td, "samples", "test_sample_1.counts.RDS"))
+  midpoint_count <- function(f) {
+    mid <- f$start + f$length %/% 2L - as.integer(!f$first_forward & f$length %% 2L == 0L)
+    GenomicRanges::countOverlaps(counts$ranges, GenomicRanges::GRanges(as.character(f$chromosome), IRanges::IRanges(mid, mid)))
+  }
   pairs <- frags[flag_class %in% c("ok", "duplicate", "qcfail")]
-  mid <- pairs$start + pairs$length %/% 2L
-  mid_gr <- GenomicRanges::GRanges(as.character(pairs$chromosome), IRanges::IRanges(mid, mid))
-  all_pairs_count <- GenomicRanges::countOverlaps(counts$ranges, mid_gr)
-  ok_only <- frags[flag_class == "ok"]
-  ok_gr <- GenomicRanges::GRanges(as.character(ok_only$chromosome),
-                                  IRanges::IRanges(ok_only$start + ok_only$length %/% 2L, ok_only$start + ok_only$length %/% 2L))
-  ok_count <- GenomicRanges::countOverlaps(counts$ranges, ok_gr)
 
   expect_lt(abs(sum(counts$count) - nrow(pairs)) / nrow(pairs), 0.001)     # every pair counted once       
-  expect_gt(mean(counts$count == all_pairs_count), 0.95)                   # bamsignals' half-base shift on even
-  expect_lt(mean(abs(counts$count - all_pairs_count)), 0.1)                # template lengths moves a few edge cases
-  expect_gt(mean(counts$count - ok_count), 1)                              # flagged pairs (5 %) are in the counts
+  expect_identical(as.integer(counts$count), as.integer(midpoint_count(pairs)))
+  expect_gt(mean(counts$count - midpoint_count(frags[flag_class == "ok"])), 1)   # flagged pairs (5 %) are in the counts
 })

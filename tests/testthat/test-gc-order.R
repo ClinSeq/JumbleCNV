@@ -3,9 +3,10 @@ library(JumbleCNV)
 
 # GC is never corrected after the reference (docs/METHODS.md 4.5): the query's log ratio, centred on its own backbone
 # median, is fitted in one robust fit on a constant, the reference median, a GC spline and the reference components;
-# nothing reference-derived is subtracted before that fit and no GC step follows it. The order is pinned structurally;
-# the effect on the simulated engine_synthetic fixtures: a strong non-linear GC curve multiplied into a tumour's counts leaves its
-# profile unchanged, and a large planted loss is not read as GC bias.
+# nothing reference-derived is subtracted before that fit and no GC step follows it. On the simulated engine_synthetic
+# fixtures, a strong non-linear GC curve and 2^(m/2), m the bin's reference median, multiplied into a tumor's counts
+# leave its profile unchanged, which they do not when the reference median is subtracted before the fit or GC is
+# fitted before the other columns, and a large planted loss is not read as GC bias.
 
 engine_dir <- function() {
   td <- system.file("testdata", "engine_synthetic", package = "JumbleCNV")
@@ -14,32 +15,8 @@ engine_dir <- function() {
   td
 }
 
-calls_in <- function(f) {
-  found <- character(0)
-  walk <- function(e) {
-    if (is.call(e)) {
-      if (is.name(e[[1]])) found <<- c(found, as.character(e[[1]]))
-      for (x in as.list(e)[-1]) if (!missing(x)) walk(x)
-    }
-  }
-  walk(body(f))
-  found
-}
-
-test_that("the reference median, GC and the components are fitted jointly, with nothing before or after", {
+test_that("the joint basis is the constant, the reference median, the GC spline and the reference components", {
   ns <- asNamespace("JumbleCNV")
-  q <- calls_in(get("normalize_sample", ns))
-  dq <- paste(deparse(body(get("normalize_sample", ns))), collapse = "\n")
-  expect_false(grepl("rawLR - refmedian", dq, fixed = TRUE))
-  expect_false(any(c("loess", "gc_curve_correct", "correct_gc_per_sample", "correct_by_gc") %in% q))
-  r <- calls_in(get("compute_reference_pca", ns))
-  expect_false(any(c("loess", "gc_curve_correct", "correct_gc_per_sample") %in% r))
-  expect_true("joint_basis" %in% calls_in(get("apply_combined_corrections", ns)))
-  after <- c(calls_in(get("apply_normalization_corrections", ns)), calls_in(get("apply_combined_corrections", ns)))
-  expect_false(any(c("loess", "gc_curve_correct", "correct_gc_per_sample") %in% after))
-  for (f in c("correct_by_gc", "gc_curve_correct", "correct_gc_per_sample", "correct_by_optim")) {
-    expect_false(exists(f, envir = ns, inherits = FALSE), info = f)
-  }
   X <- get("joint_basis", ns)(data.table::data.table(gc = seq(0.3, 0.6, length.out = 100), refmedian = rnorm(100),
                                                      PC1 = rnorm(100), PC2 = rnorm(100)))
   expect_identical(colnames(X), c("intercept", "refmedian", "gc1", "gc2", "gc3", "gc4", "PC1", "PC2"))
@@ -73,7 +50,7 @@ test_that("the exact L1 + TV fit reaches an objective at or below its least-squa
   expect_equal(unname(cf), c(0.1, 1, -0.5), tolerance = 0.05)
 })
 
-test_that("a strong GC curve leaves the profile unchanged and a large loss is not absorbed as GC bias", {
+test_that("a strong GC curve times 2^(m/2), m the reference median, leaves the profile unchanged and a large loss is not absorbed as GC bias", {
   td <- engine_dir()
   ref_file <- file.path(td, "reference.RDS")
   gc <- readRDS(ref_file)$target_template$gc
@@ -89,7 +66,10 @@ test_that("a strong GC curve leaves the profile unchanged and a large loss is no
     data.table::fread(list.files(out, pattern = "\\.jumble\\.csv$", full.names = TRUE))[is_target == TRUE]
   }
   g <- gc - 0.42
-  curve <- exp(1.5 * g - 12 * g^2); curve[!is.finite(curve)] <- 1
+  # the curve also carries 2^(m/2), m each bin's reference median from compute_reference_pca()
+  meta <- JumbleCNV:::compute_reference_pca(readRDS(ref_file))$bins_meta
+  refmedian <- meta$refmedian[match(readRDS(ref_file)$target_template$bin, meta$bin)]
+  curve <- exp(1.5 * g - 12 * g^2) * 2^(0.5 * refmedian); curve[!is.finite(curve)] <- 1
   # a single-copy loss in every cell over 400 contiguous target bins of chromosome 2
   tt <- data.table::as.data.table(readRDS(ref_file)$target_template)
   block <- which(tt$is_target & tt$chromosome == "2")[1:400]

@@ -104,9 +104,12 @@ test_that("allelic breakpoints are merged into the log2 segments without roundin
   expect_identical(nrow(seg), 3L)
   expect_identical(seg$bp_source, c("chromosome", "allelic", "allelic"))
   expect_true(is.na(seg$bp_lo[1]))
-  # the breakpoint interval is between the two flanking sites, and the segment's bin boundary lies inside it
-  expect_true(seg$bp_lo[2] <= seg$start_pos[2] && seg$start_pos[2] <= seg$bp_hi[2] + 1e6)
+  # the breakpoint interval is between two consecutive sites, and the segment starts after the last bin whose center
+  # lies at or before the interval's middle
+  expect_identical(match(seg$bp_hi[2], loh$start) - match(seg$bp_lo[2], loh$start), 1L)
   expect_true(seg$bp_lo[2] < 60e6 && seg$bp_hi[2] > 59e6)
+  k <- sum((targets$start + targets$end) / 2 <= (seg$bp_lo[2] + seg$bp_hi[2]) / 2)
+  expect_equal(seg$start_pos[2], targets$start[k + 1])
   expect_gt(seg$allelic_imbalance[2], 0.1); expect_lt(abs(seg$allelic_imbalance[1]), 0.03)
   expect_gt(seg$n_het[2], 20)
   expect_identical(res$allelic$n_breakpoints, 2L)
@@ -155,6 +158,12 @@ test_that("one allelic breakpoint confirms at most one breakpoint of the log rat
   one <- merge_with(mb, 10L, 10.1e6, 10.4e6)
   expect_identical(one$bp_source, c("chromosome", "both"))
   expect_identical(one$nbrOfLoci, c(10L, 10L))
+  # no cut in the interval or at its bin boundary: a new cut after the last bin whose center lies at or before the
+  # interval's middle (5.35 Mb: after the bin centered at 5 Mb), carrying the interval itself
+  new_cut <- merge_with(mb, 15L, 4.3e6, 6.4e6)
+  expect_identical(new_cut$bp_source, c("chromosome", "allelic", "log2"))
+  expect_identical(new_cut$nbrOfLoci, c(5L, 10L, 5L))
+  expect_identical(c(new_cut$bp_lo[2], new_cut$bp_hi[2]), c(4.3e6, 6.4e6))
   # a gap cut alone in the interval, or at its bin boundary: the gap cut, which keeps "gap" and its own bounds
   only_gap <- merge_with(gap, 10L, 8e6, 19e6)
   expect_identical(only_gap$bp_source, c("chromosome", "gap"))

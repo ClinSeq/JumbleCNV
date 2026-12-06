@@ -90,7 +90,7 @@ Per-bin GC content is computed from the reference genome sequence (BSgenome) usi
 
 ### 3.3 Leave-Me-Out
 
-When a query sample is found to be present in the reference panel (detected by exact count vector matching), it is automatically excluded before PCA computation to prevent self-normalization bias.
+A reference sample whose `count` and `count_short` vectors equal the query's (base R `all.equal`) is removed from the reference before the reference median and the components (4.4) are computed.
 
 ---
 
@@ -192,7 +192,7 @@ and each further component is another direction in which a real copy-number chan
 
 **Solver.** Iteratively reweighted least squares, starting from the weighted least-squares solution with the weights of the objective (wᵢ on the residuals, λ·min(wᵢ, wᵢ₊₁) on their first differences), then with these weights divided by max(|r|, 10⁻⁴), until the objective stops decreasing (relative change below 10⁻⁹, at most 200 iterations); deterministic (`fit_l1_tv()`). The `"rlm"` option fits the same basis by Huber regression on the backbone bins with the backbone weights as case weights (`R/robust_lm.R`).
 
-**Evaluation** (synthetic fixtures, `tests/testthat/test-gc-order.R`). A strong non-linear GC curve multiplied into a tumor's counts changes its profile by less than 0.05 at the 99th percentile of bins, and a planted single-copy loss over 400 bins reads within 0.15 of −1 while the median of the other bins stays within 0.05 of 0.
+**Evaluation** (synthetic fixtures, `tests/testthat/test-gc-order.R`). A strong non-linear GC curve and 2^(m/2), m the bin's reference median (4.4), multiplied into a tumor's counts change its profile by less than 0.05 at the 99th percentile of bins, and a planted single-copy loss over 400 bins reads within 0.15 of −1 while the median of the other bins stays within 0.05 of 0.
 
 ### 4.6 X Chromosome Panel Correction
 

@@ -129,6 +129,7 @@ test_that("the run manifest states the reference's composition, NA for a referen
   if (td == "") td <- "inst/testdata/gene_panel"
   skip_if(!file.exists(file.path(td, "reference.RDS")), "Fixture not found")
   ref <- readRDS(file.path(td, "reference.RDS"))
+  ref$composition <- NULL
   counts <- readRDS(file.path(td, "samples", "test_sample_1.counts.RDS"))
   m <- JumbleCNV:::build_run_manifest("s", "s.counts.RDS", "reference.RDS", ref, counts, NULL, NULL, "optim", FALSE, NULL, "auto")
   v <- setNames(m$value, m$item)

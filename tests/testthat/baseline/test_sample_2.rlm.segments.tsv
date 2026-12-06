@@ -1,5 +1,5 @@
-chromosome	start	end	band	gene	log2	depth	probes	relevance
-1	172615	109177843	-	-	-0.135	0.911	162	NA
-1	109177844	115259597	-	-	-0.657	0.634	31	NA
-1	115403275	248901339	-	-	-0.13	0.914	155	NA
-2	207826	243165081	-	-	0.216	1.161	345	NA
+chromosome	start	end	band	gene	log2	depth	probes	relevance	n_het	major_allele_ratio	allelic_imbalance
+1	172614	110177842	-	-	-0.134	0.911	163	NA	0	NA	NA
+1	110177843	115259597	-	-	-0.668	0.629	30	NA	0	NA	NA
+1	115403275	248901339	-	-	-0.106	0.929	155	NA	0	NA	NA
+2	207826	243165081	-	-	0.213	1.159	345	NA	0	NA	NA

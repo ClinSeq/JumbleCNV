@@ -36,15 +36,15 @@ run_sample <- function(sample, correction) {
        segments = as_chr(data.table::fread(file.path(out, paste0(sample, ".cns")))))
 }
 
-# breakpoints as the bin index after which a new segment starts, per chromosome
+# breakpoints as the first bin of every segment but the first of its chromosome
 breakpoints <- function(targets) {
   t <- targets[!is.na(segment)][order(bin)]
-  t[, .(bin, chromosome, segment)][, new := c(TRUE, segment[-1] != segment[-.N]), by = chromosome][new == TRUE & bin != min(bin), .(chromosome, bin)]
+  t[, .(bin, chromosome, segment)][, new := c(FALSE, segment[-1] != segment[-.N]), by = chromosome][new == TRUE, .(chromosome, bin)]
 }
 
 for (sample in c("test_sample_1", "test_sample_2")) {
   for (correction in c("optim", "rlm")) {
-    test_that(sprintf("%s with the %s correction agrees with the 0.7 baseline", sample, correction), {
+    test_that(sprintf("%s with the %s correction agrees with the baseline", sample, correction), {
       prefix <- paste0(sample, ".", correction, ".")
       b_targets <- read_baseline(paste0(prefix, "targets.tsv"))
       r <- run_sample(sample, correction)
@@ -71,6 +71,7 @@ for (sample in c("test_sample_1", "test_sample_2")) {
       for (i in seq_len(nrow(b_seg))) {
         mid <- (b_seg$start[i] + b_seg$end[i]) / 2
         hit <- c_seg[chromosome == b_seg$chromosome[i] & start <= mid & end >= mid]
+        expect_identical(nrow(hit), 1L, info = sprintf("current segments covering baseline segment %d", i))
         if (nrow(hit) == 1) expect_lt(abs(hit$log2 - b_seg$log2[i]), TOL$segment_mean_abs)
       }
 

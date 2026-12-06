@@ -15,6 +15,15 @@ test_that("target regions given as a GRanges count as the same regions given as 
   expect_identical(from_gr$target_bed_file, "GRanges")
 })
 
+test_that("the panel BED holds annotated exons as zero-based starts and one-based ends", {
+  annot_file <- system.file("extdata", "gene_annotation_hg19_chr1_chr2.rds", package = "JumbleCNV")
+  if (annot_file == "") annot_file <- "inst/extdata/gene_annotation_hg19_chr1_chr2.rds"
+  exons <- data.table::as.data.table(readRDS(annot_file)$allexons)
+  bed <- data.table::fread(file.path(td, "synthetic_panel.bed"), header = FALSE)
+  expect_true(all(paste(bed$V4, bed$V2 + 1L) %in% paste(exons$`Gene name`, exons$`Exon region start (bp)`)))
+  expect_true(all(paste(bed$V4, bed$V3) %in% paste(exons$`Gene name`, exons$`Exon region end (bp)`)))
+})
+
 test_that("segments and bins come back as GRanges on genomic coordinates", {
   res <- suppressMessages(run_jumble(file.path(td, "samples", "test_sample_1.counts.RDS"), file.path(td, "reference.RDS"),
                                      output_dir = tempfile(), annotation_mode = "none"))

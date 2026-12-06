@@ -65,15 +65,16 @@ test_that("both fit paths use the same selection", {
   expect_equal(JumbleCNV:::fit_robust_joint(y, X), JumbleCNV:::fit_robust_joint(y, Xcap), tolerance = 1e-10)
 })
 
-test_that("dropping the noise tail is what makes the fit quick on a large reference", {
-  skip_on_cran()
+test_that("on a large reference the components below the variance floor are neither fitted nor counted", {
   set.seed(3)
   n <- 4000L
   X <- basis_with(130, c(seq(100, 5, length.out = 10), rep(0.02, 120)), n = n)
   y <- 0.3 * X[, "refmedian"] + rnorm(n, sd = 0.1)
-  t_sel <- system.time(JumbleCNV:::fit_l1_tv(y, X))[["elapsed"]]
-  t_all <- system.time(JumbleCNV:::fit_l1_tv(y, X, min_share = 0, max_components = Inf))[["elapsed"]]
-  expect_lt(t_sel, t_all)
+  expect_identical(pc_names(JumbleCNV:::select_reference_components(X)), paste0("PC", 1:10))
+  expect_identical(attr(JumbleCNV:::fit_l1_tv(y, X), "n_components"), 10L)
+  expect_identical(attr(JumbleCNV:::fit_robust_joint(y, X), "n_components"), 10L)
+  expect_identical(pc_names(JumbleCNV:::select_reference_components(X, min_share = 0, max_components = Inf)),
+                   paste0("PC", 1:130))
 })
 
 test_that("a component that adds nothing to the columns before it is neither fitted nor counted", {

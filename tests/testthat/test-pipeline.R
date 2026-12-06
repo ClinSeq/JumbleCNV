@@ -77,6 +77,70 @@ test_that("Full pipeline runs on test data", {
   expect_true(file.exists(file.path(out_dir, paste0(sample_name, ".png"))))
 })
 
+test_that("a whole-genome query is normalized against a whole-genome reference and segmented at the whole-genome alpha", {
+  skip_on_cran()
+  skip_if_not_installed("BSgenome.Hsapiens.UCSC.hg19")
+  # Six simulated normals and a query on 500 kb bins of hg19 chromosomes 1 and 2. A bin's expected count is its
+  # fraction of non-N bases times a GC curve and a lognormal efficiency shared by all samples, times a library size
+  # per normal; the query carries a single-copy loss over 2:50-110 Mb.
+  hs <- BSgenome.Hsapiens.UCSC.hg19::Hsapiens
+  len <- GenomeInfoDb::seqlengths(hs)[c("chr1", "chr2")]
+  names(len) <- c("1", "2")
+  bins <- JumbleCNV:::create_wgs_bins(len, 5e5)
+  ucsc <- bins
+  GenomeInfoDb::seqlevelsStyle(ucsc) <- "UCSC"
+  fr <- Biostrings::letterFrequency(Biostrings::getSeq(hs, ucsc), c("GC", "N"), as.prob = TRUE)
+  acgt <- 1 - fr[, "N"]
+  gc <- ifelse(acgt > 0, fr[, "G|C"] / pmax(acgt, 1e-9), 0.4)
+  set.seed(12)
+  base <- 2000 * acgt * exp(-6 * (gc - 0.42)^2) * exp(stats::rnorm(length(bins), 0, 0.2))
+  lost <- as.character(GenomicRanges::seqnames(bins)) == "2" & GenomicRanges::start(bins) > 50e6 &
+    GenomicRanges::end(bins) <= 110e6
+  dir <- tempfile("wgs_")
+  dir.create(dir)
+  write_counts <- function(mu, name) {
+    count <- stats::rpois(length(mu), mu)
+    medium <- stats::rbinom(length(count), count, 0.7)
+    f <- file.path(dir, paste0(name, ".counts.RDS"))
+    saveRDS(list(input_bam_file = paste0(name, ".bam"), date_count = "2026-01-01", ranges = bins, chromlength = len,
+                 genome = "hg19", count = count, count_short = stats::rbinom(length(count), medium, 0.5),
+                 count_medium = medium, count_source = "fragment_midpoint_inward",
+                 counts_schema_version = JumbleCNV:::COUNTS_SCHEMA_VERSION), f)
+    f
+  }
+  normals <- vapply(1:6, function(j) write_counts(base * stats::runif(1, 0.7, 1.3), paste0("n", j)), character(1))
+  query <- write_counts(base * ifelse(lost, 0.5, 1), "query")
+  annotation <- file.path(dir, "annotation.RDS")
+  saveRDS(list(allgenes = data.table::data.table(), allexons = data.table::data.table()), annotation)
+  ref_file <- file.path(dir, "reference.RDS")
+  suppressMessages(build_reference(normals, annotation_source = annotation, genome = "hg19", output_file = ref_file))
+
+  segment <- JumbleCNV:::segment_data
+  used_alpha <- NULL
+  local_mocked_bindings(segment_data = function(targets, alpha = NULL, ...) {
+    used_alpha <<- alpha
+    segment(targets, alpha = alpha, ...)
+  })
+  out <- file.path(dir, "out")
+  dir.create(out)
+  suppressMessages(suppressWarnings(run_jumble(query, ref_file, output_dir = out, annotation_mode = "none")))
+  expect_identical(used_alpha, 1e-5)
+  manifest <- data.table::fread(file.path(out, "query.manifest.tsv"))
+  expect_identical(manifest[item %in% c("design", "segmentation_alpha")]$value, c("wgs", "1e-05"))
+
+  b <- data.table::fread(file.path(out, "query.jumble.csv"))
+  in_loss <- b$chromosome == 2 & b$start > 50e6 & b$end <= 110e6
+  expect_lt(abs(stats::median(b$log2[in_loss], na.rm = TRUE) - stats::median(b$log2[!in_loss], na.rm = TRUE) + 1), 0.1)
+  seg <- data.table::fread(file.path(out, "query.seg"))
+  lost_seg <- seg[seg.mean < -0.5]
+  expect_identical(lost_seg$chrom, 2L)
+  expect_lte(max(abs(c(lost_seg$loc.start, lost_seg$loc.end) - c(50e6, 110e6))), 5e5)
+  expect_lt(abs(lost_seg$seg.mean + 1), 0.1)
+  cv <- data.table::fread(file.path(out, "query.cn_variability.csv"))
+  expect_identical(cv$n_arms, 4L)
+  expect_gt(cv$var_loss, cv$var_gain)
+})
+
 test_that("generate_counts works with targeted mode (BED file)", {
   bam_file <- system.file("extdata", "test_sample.bam", package = "JumbleCNV")
   if (bam_file == "") bam_file <- "../../inst/extdata/test_sample.bam"

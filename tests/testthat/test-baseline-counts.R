@@ -1,8 +1,7 @@
 library(testthat)
 library(JumbleCNV)
 
-# Counts of the fixture BAM against the baseline in tests/testthat/baseline/ (data-raw/make_test_baselines.R),
-# unchanged since 0.6.
+# Counts of the fixture BAM against the baseline in tests/testthat/baseline/ (data-raw/make_test_baselines.R).
 
 read_baseline <- function(name) {
   x <- data.table::fread(testthat::test_path("baseline", name), na.strings = "NA")

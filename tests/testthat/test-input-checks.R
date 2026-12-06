@@ -126,6 +126,33 @@ test_that("the reference must hold at least two samples other than the query", {
   expect_error(run_with(c(fx$reference$allcounts[1], list(q))), "holds 1 sample\\(s\\) other than the query")
 })
 
+test_that("a reference sample with the query's counts is left out, and the run equals one on the reference without it", {
+  fx <- ic_fixture()
+  q <- suppressMessages(read_counts(fx$counts, fx$reference))
+  with_query <- fx$reference
+  with_query$allcounts <- c(with_query$allcounts, list(q))
+  with_query$samples <- c(with_query$samples, "query_copy.counts.RDS")
+  run_on <- function(counts_file, ref) {
+    rf <- tempfile(fileext = ".RDS"); saveRDS(ref, rf)
+    out <- tempfile(); dir.create(out)
+    suppressMessages(suppressWarnings(run_jumble(counts_file, rf, output_dir = out, annotation_mode = "none")))
+    read <- function(pattern) data.table::fread(list.files(out, pattern = pattern, full.names = TRUE))
+    list(bins = read("[.]jumble[.]csv$"), segments = read("[.]seg$"),
+         n_reference = read("[.]manifest[.]tsv$")[item == "reference_samples"]$value)
+  }
+  n <- length(fx$reference$samples)
+  left_out <- run_on(fx$counts, with_query)
+  removed <- run_on(fx$counts, fx$reference)
+  expect_identical(left_out$n_reference, as.character(n))
+  expect_identical(left_out$bins, removed$bins)
+  expect_identical(left_out$segments, removed$segments)
+  # a query whose counts are no reference sample's keeps every reference sample, the added one included
+  other <- file.path(fx$td, "samples", "test_sample_1.counts.RDS")
+  kept <- run_on(other, with_query)
+  expect_identical(kept$n_reference, as.character(n + 1L))
+  expect_false(isTRUE(all.equal(kept$bins$log2, run_on(other, fx$reference)$bins$log2)))
+})
+
 test_that("a bin group with median count zero is dropped with a message, and no bins left stops normalisation", {
   targets <- data.table::data.table(bin = 1:20, chromosome = "1", is_target = rep(c(TRUE, FALSE), each = 10),
                                     count = c(rep(100, 10), 0, 0, 0, 0, 0, 0, 5, 5, 5, 5))
