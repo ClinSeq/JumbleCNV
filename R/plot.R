@@ -280,6 +280,8 @@ prepare_somatic_data <- function(somatic_table, targets, gene_symbols = characte
   if (nrow(somatic_plot) == 0) {
     return(list(somatic_plot = NULL, somatic_labels = NULL))
   }
+  # the site's read depth, for the depth panel; missing where the VCF reports none
+  if (!"DP" %in% names(somatic_plot)) somatic_plot[, DP := NA_real_]
   
   # Map to targets
   cols_needed <- c("bin", "gpos", "smooth_log2", "log2", "count")
@@ -664,17 +666,20 @@ create_snp_plots <- function(targets, cancergenes_summary, chroms, chroms_order,
                              somatic_plot, somatic_labels, yaxis_params, theme_params) {
   p <- list()
   
-  # Calculate depth limits. SNP VCFs provide DP; somatic-only runs use target
-  # fragment counts as the x-axis background for mutation overlays.
+  # Depth axis: the read depth at each site, from the SNP VCF (reference plus alternate reads), else from the somatic
+  # VCF. A somatic variant without a depth is left off this panel and shown on the others.
+  somatic_depth <- if (!is.null(somatic_plot)) somatic_plot[is.finite(DP) & DP > 0] else NULL
+  somatic_depth_labels <- if (!is.null(somatic_labels)) somatic_labels[is.finite(DP) & DP > 0] else NULL
   valid_dp <- targets[!is.na(DP)]$DP
-  if (length(valid_dp) > 0) {
-    m <- quantile(valid_dp, c(.01, .50, .99), na.rm = TRUE)
-  } else {
-    m <- quantile(targets[is_target == TRUE]$count, c(.01, .50, .99), na.rm = TRUE)
-  }
+  if (length(valid_dp) == 0 && !is.null(somatic_depth)) valid_dp <- somatic_depth$DP
+  m <- if (length(valid_dp) > 0) quantile(valid_dp, c(.01, .50, .99), na.rm = TRUE) else c(1, 10, 100)
   
   if (m[1] > m[2] / 3) m[1] <- m[2] / 3
   if (m[3] < m[2] * 3) m[3] <- m[2] * 3
+  if (!is.null(somatic_depth) && nrow(somatic_depth) > 0) {   # every somatic site with a depth inside the axis
+    m[1] <- min(m[1], somatic_depth$DP)
+    m[3] <- max(m[3], somatic_depth$DP)
+  }
   m[1] <- max(1, m[1])
   
   if (!is.finite(m[1]) || !is.finite(m[3]) || m[1] <= 0 || m[3] <= 0) {
@@ -696,10 +701,10 @@ create_snp_plots <- function(targets, cancergenes_summary, chroms, chroms_order,
       mapping = aes(x = DP, y = allele_ratio, fill = selected_genes),
       col = "black", shape = 21, size = theme_params$size_selected, alpha = 0.8
     ) +
-    (if (!is.null(somatic_plot) && nrow(somatic_plot) > 0) {
+    (if (!is.null(somatic_depth) && nrow(somatic_depth) > 0) {
       geom_point(
-        data = somatic_plot,
-        mapping = aes(x = count, y = AF, shape = var_type),
+        data = somatic_depth,
+        mapping = aes(x = DP, y = AF, shape = var_type),
         col = "red", fill = "red", size = theme_params$size_selected, alpha = 0.8
       )
     }) +
@@ -707,12 +712,12 @@ create_snp_plots <- function(targets, cancergenes_summary, chroms, chroms_order,
       values = c("SNV" = 16, "Insertion" = 24, "Deletion" = 25),
       drop = FALSE, guide = "none"
     ) +
-    (if (!is.null(somatic_labels) && nrow(somatic_labels) > 0) {
+    (if (!is.null(somatic_depth_labels) && nrow(somatic_depth_labels) > 0) {
       ggplot2::geom_label(
-        data = somatic_labels,
-        mapping = aes(x = count, y = AF, label = label),
+        data = somatic_depth_labels,
+        mapping = aes(x = DP, y = AF, label = label),
         fill = "white", col = "darkred",
-        nudge_y = somatic_labels$nudge,
+        nudge_y = somatic_depth_labels$nudge,
         size = 2.5, show.legend = FALSE,
         label.padding = unit(0.1, "lines")
       )
@@ -969,6 +974,7 @@ plot_jumble_hrd <- function(hrd_table, title = NULL, subtitle = NULL) {
   long <- data.table::melt(data.table::as.data.table(hrd_table)[, c("fraction", types), with = FALSE],
                            id.vars = "fraction", measure.vars = types,
                            variable.name = "cancer_type", value.name = "score", variable.factor = FALSE)
+  long[, score := as.numeric(score)]           # an all-NA column read back from CSV is logical
   # the fraction the user supplied, if any, marked on the same axis the allele-ratio panel's loci are read against
   supplied <- if ("at_supplied_fraction" %in% names(hrd_table)) hrd_table$fraction[hrd_table$at_supplied_fraction %in% TRUE] else numeric(0)
   p <- ggplot2::ggplot(long, aes(x = fraction, y = score, colour = cancer_type,
@@ -976,7 +982,7 @@ plot_jumble_hrd <- function(hrd_table, title = NULL, subtitle = NULL) {
     ggplot2::geom_line() +
     ggplot2::scale_linewidth_manual(values = c(`FALSE` = 0.7, `TRUE` = 1.4), guide = "none") +
     scale_x_continuous(name = "Assumed tumour DNA fraction", breaks = seq(0, 1, .05),
-                       minor_breaks = seq(0, 1, .01), labels = seq(0, 100, 5)) +
+                       minor_breaks = seq(0, 1, .01), labels = as.character(seq(0, 1, .05))) +
     ggplot2::scale_y_continuous(name = "JumbleHRD score", limits = c(0, 1)) +
     ggplot2::labs(title = title, subtitle = subtitle, colour = NULL) +
     theme(legend.position = "bottom")

@@ -52,6 +52,24 @@ test_that("segments get band and genes without a gene list, and relevance from o
   expect_identical(with_list$genes, no_list$genes)
 })
 
+test_that("a segment that rolls its genes up still lists every listed gene whose exons it overlaps", {
+  g <- 1:13
+  allgenes <- data.table::data.table(`Gene stable ID` = sprintf("ENSG%02d", g), `Gene name` = sprintf("GENE%02d", g),
+                                     `Chromosome/scaffold name` = "1", `Gene start (bp)` = g * 10000,
+                                     `Gene end (bp)` = g * 10000 + 1000, gene_biotype = "protein_coding")
+  exons <- data.table::data.table(`Gene stable ID` = sprintf("ENSG%02d", g), `Chromosome/scaffold name` = "1",
+                                  `Exon region start (bp)` = g * 10000 + 100, `Exon region end (bp)` = g * 10000 + 200)
+  gt <- suppressMessages(JumbleCNV:::resolve_gene_list(
+    JumbleCNV:::read_gene_list(data.frame(symbol = c("GENE05", "GENE11", "GENE12", "GENE13"),
+                                          label = c("simulated_loss", NA, NA, NA))), allgenes))
+  segments <- data.table::data.table(chromosome = "1", start = c(1, 50), end = c(49, 80), mean = 0,
+                                     start_pos = c(5000, 120051), end_pos = c(120050, 140000), genes = "", relevance = "")
+  out <- JumbleCNV:::annotate_segments(segments, gt, exons, allgenes, NULL)
+  expect_identical(out$genes, c("12 genes", "GENE12,GENE13"))
+  expect_setequal(strsplit(out$relevance[1], ",")[[1]], c("GENE05|simulated_loss", "GENE11"))   # GENE12 only by intron
+  expect_identical(out$relevance[2], "GENE12,GENE13")
+})
+
 test_that("a hotspot list is read as protein and genomic rows and checked", {
   hl <- JumbleCNV:::read_hotspot_list(data.frame(symbol = c("GENEA", "GENEB", NA), protein_start = c("12", "40", NA),
                                                  protein_end = c(NA, "45", NA), consequence = c("Missense", "inframe", NA),

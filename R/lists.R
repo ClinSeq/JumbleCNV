@@ -222,7 +222,7 @@ list_digest <- function(x) {
   if (is.character(x) && length(x) == 1 && file.exists(x)) return(unname(tools::md5sum(x)))
   f <- tempfile(fileext = ".tsv")
   on.exit(unlink(f))
-  data.table::fwrite(data.table::as.data.table(x), f, sep = "\t")
+  data.table::fwrite(data.table::as.data.table(x), f, sep = "\t", eol = "\n")
   unname(tools::md5sum(f))
 }
 

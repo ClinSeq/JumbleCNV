@@ -414,7 +414,7 @@ joint_basis <- function(data, ref_col = "refmedian", gc_df = 4L) {
 #' iterations) and gives the fit more directions in which to absorb a real copy-number change.
 #'
 #' Kept are the leading components that each explain at least \code{min_share} of the components' variance, at most
-#' \code{max_components} of them. A reference of 25 samples or fewer is therefore normally untouched. The ceiling is
+#' \code{max_components} of them, and at least the first unless none carries variance. A reference of 25 samples or fewer is therefore normally untouched. The ceiling is
 #' what decides the background decomposition, whose spectrum is nearly flat (its bins are fewer and noisier), so a
 #' variance floor alone would keep everything there.
 #'
@@ -429,7 +429,7 @@ select_reference_components <- function(X, min_share = REF_COMPONENT_MIN_SHARE,
   if (length(pcs) <= 1) return(X)
   v <- apply(X[, pcs, drop = FALSE], 2, function(col) stats::var(col, na.rm = TRUE))
   v[!is.finite(v)] <- 0
-  if (sum(v) <= 0) return(X)
+  if (sum(v) <= 0) return(X[, -pcs, drop = FALSE])   # no component carries variance: none is kept
   share <- v / sum(v)
   # the components come ordered by variance, so what is kept is a leading block
   k <- min(max_components, max(1L, sum(share >= min_share)))
@@ -472,17 +472,18 @@ independent_columns <- function(X) {
 #' @param eps Smallest absolute residual used in the weights.
 #' @param min_share,max_components Which reference components are fitted
 #'   (\code{\link{select_reference_components}}).
-#' @return The fitted values \eqn{Xc} (\code{NA} where a basis column is missing).
+#' @return The fitted values \eqn{Xc} (\code{NA} where a basis column is missing), with the attribute
+#'   \code{n_components}: the reference components the fit used, 0 when no fit is made.
 #' @noRd
 fit_l1_tv <- function(y, X, w = NULL, lambda = 1.0, max_iter = 200L, tol = 1e-9, eps = 1e-4,
                       min_share = REF_COMPONENT_MIN_SHARE, max_components = REF_COMPONENT_MAX) {
   if (is.null(w)) w <- rep(1, length(y))
   X <- select_reference_components(X, min_share, max_components)
-  n_comp <- length(grep("^PC[0-9]+$", colnames(X)))
   keep <- is.finite(y) & stats::complete.cases(X) & is.finite(w) & w > 0
+  # the fit is made on the linearly independent columns: its size is checked and its components counted on them
+  X <- X[, independent_columns(X[keep, , drop = FALSE]), drop = FALSE]
   if (sum(keep) < ncol(X) + 5) return(with_components(rep(0, length(y)), 0L))
-  cols <- independent_columns(X[keep, , drop = FALSE])
-  X <- X[, cols, drop = FALSE]
+  n_comp <- length(grep("^PC[0-9]+$", colnames(X)))
   y0 <- y[keep]; X0 <- X[keep, , drop = FALSE]; w0 <- w[keep]
   DX <- diff(X0); Dy <- diff(y0); v0 <- pmin(w0[-1], w0[-length(w0)])
   solve_weighted <- function(w, v) {
@@ -511,7 +512,7 @@ fit_l1_tv <- function(y, X, w = NULL, lambda = 1.0, max_iter = 200L, tol = 1e-9,
   with_components(out, n_comp)
 }
 
-#' Tag a fitted vector with the number of reference components the fit admitted (read by the quality table)
+#' Tag a fitted vector with the number of reference components the fit used (read by the quality table)
 #' @return `x` with the attribute `n_components` set.
 #' @noRd
 with_components <- function(x, n) { attr(x, "n_components") <- as.integer(n); x }
@@ -533,13 +534,13 @@ with_components <- function(x, n) { attr(x, "n_components") <- as.integer(n); x 
 fit_robust_joint <- function(y, X, train_indices = NULL, w = NULL,
                              min_share = REF_COMPONENT_MIN_SHARE, max_components = REF_COMPONENT_MAX) {
   X <- select_reference_components(X, min_share, max_components)
-  n_comp <- length(grep("^PC[0-9]+$", colnames(X)))
   train <- if (is.null(train_indices)) rep(TRUE, length(y)) else as.logical(train_indices)
   if (is.null(w)) w <- rep(1, length(y))
   train <- which(train & is.finite(y) & stats::complete.cases(X) & is.finite(w) & w > 0)
-  if (length(train) < ncol(X) + 5) return(with_components(rep(0, length(y)), 0L))
   if (length(train) > 20000) train <- train[round(seq(1, length(train), length.out = 20000))]
   X <- X[, independent_columns(X[train, , drop = FALSE]), drop = FALSE]
+  if (length(train) < ncol(X) + 5) return(with_components(rep(0, length(y)), 0L))
+  n_comp <- length(grep("^PC[0-9]+$", colnames(X)))
   fit <- tryCatch(robust_lm_fit(X[train, , drop = FALSE], y[train], weights = w[train]), error = function(e) NULL)
   if (is.null(fit)) return(with_components(rep(0, length(y)), 0L))
   cf <- fit$coefficients; cf[is.na(cf)] <- 0
@@ -605,7 +606,7 @@ apply_normalization_corrections <- function(targets, pca_data,
   # Assign back
   data[, corrected_lr := as.numeric(corrected)]
   targets[data, (output_col) := i.corrected_lr, on = "bin"]
-  # the quality table reports how many reference components the target fit of the main track admitted
+  # the quality table reports how many reference components the target fit of the main track used
   if (isTRUE(is_target_bool) && lr_col == "rawLR") data.table::setattr(targets, "fitted_components", attr(corrected, "n_components"))
 
   targets

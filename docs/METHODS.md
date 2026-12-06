@@ -234,9 +234,9 @@ A copy-neutral loss of heterozygosity leaves the depth ratio unchanged and shows
 
 **Segmentation.** The same CBS as the log ratios (5.1: outlier smoothing, the α of the log ratios, the gap rule), over the sites themselves in genomic order, with one addition: no piece of a split (the arc, and what lies before and after it) may span less than 5 Mb from its first site to its last (`min_span` of `cbs_changepoints()`, enforced inside the statistic and inside the permutations alike, which shuffle the values over the fixed positions, so the reference distribution is formed over the same admissible splits). Nothing is dropped afterwards for having few sites: a 5 Mb stretch with two sites can still split if the sites carry it. Normal haplotype structure produces short runs of apparent imbalance everywhere; the span rule is what keeps them out.
 
-**Merge.** An allelic breakpoint lies between two consecutive heterozygous sites. If a breakpoint of the log ratios lies in that interval it is the same event, resolved to the bin by the depth channel (`both`); otherwise the segment boundary is placed at the midpoint of the interval and the interval itself is kept on the segment (`breakpoint_lo`, `breakpoint_hi`), never rounded to a bin or a window. The result is a refinement of the log2 segmentation: every log2 segment is a union of final segments.
+**Merge.** An allelic breakpoint lies between two consecutive heterozygous sites. If a segment boundary lies in that interval it is the same event, resolved to the bin by the depth channel: a breakpoint of the log ratios before a boundary of the gap rule, and of several the one nearest the middle of the interval. Otherwise the segment boundary goes after the last bin whose centre lies at or before the middle of the interval; if a boundary is already there it is the same event, else the interval itself is kept on the segment (`breakpoint_lo`, `breakpoint_hi`), never rounded to a bin or a window. A breakpoint of the log ratios so confirmed becomes `both`; any other boundary keeps its source. One allelic breakpoint adds or confirms at most one segment boundary. The result is a refinement of the log2 segmentation: every log2 segment is a union of final segments.
 
-**Per segment.** Each segment carries the number of heterozygous sites, the median major read share and the median imbalance (`<sample>.cns`). The count of allelic breakpoints in the quality table (`allelic_breakpoints`) is a diagnostic of the segmentation: how many breakpoints came from the allelic channel.
+**Per segment.** Each segment carries the number of heterozygous sites, the median major read share and the median imbalance (`<sample>.cns`). The count of allelic breakpoints in the quality table (`allelic_breakpoints`) is a diagnostic of the segmentation: the number of segments whose start the allelic channel added or confirmed (`allelic` or `both`).
 
 **Limits (synthetic calibration, `tests/testthat/test-allelic.R`).** At a typical panel geometry (one heterozygous site per 500 kb, 1,750 reads, φ = 6): a balanced genome gets 0.3 allelic breakpoints on average (3 of 20 genomes any; 0.6 at half the density and 300 reads); a copy-neutral LOH of 5 Mb is found in a third of cases at 10 % tumour fraction, two thirds at 15 %, nine in ten at 20 % and always from 30 %; one of 10 Mb in two thirds at 10 % and nearly always from 15 %; one of 20 Mb or more in four of five at 10 % and always from 15 %, with no more than half a spurious extra breakpoint per event. Below about 5 % tumour fraction nothing is visible. A heterozygous site under LOH at a tumour fraction near one lands in the homozygous band of tumour-only input and is lost (8.5).
 
@@ -289,7 +289,8 @@ inputs a supplied model receives. A model built for feature-set version 2, 3 or 
 compatibility, a fitted object evaluated through `predict()` (`type = "prob"` first with the positive class by
 column-name priority HRD > Pos > 1, then a regression fallback; the last needs the fitting package installed). Such a
 model is applied to the same features over the same sweep and written as `<sample>.custom_hrd.csv`; its score is
-reported as the model gives it, with no scaling.
+reported as the model gives it, with no scaling, and is `NA`, without calling the model, when the areas are missing
+(6.5).
 
 ### 6.4 Tumour DNA Fraction
 
@@ -321,7 +322,8 @@ acrocentric short arms (13p, 14p, 15p, 21p, 22p) and 18p, the same six arms on h
 depend on the build. The bins are built from target and background bins alike, so a panel measures the same arms as
 a whole genome; `n_bins` counts the bins measured and `n_arms` the arms, against `arms_measurable`, the arms the
 build gives at least three bins (40 on either build). The JumbleHRD sweep plot states the two, so an assay whose
-bins leave arms empty shows it there.
+bins leave arms empty shows it there. When no arm is measured (an input reduced to one bin, for example, or with no
+log ratio), the four areas are `NA` and Jumble warns; a flat profile has areas of zero.
 
 ### 6.6 JumbleHRD
 
@@ -338,7 +340,8 @@ constraint is imposed by the choice of features rather than left to the fit: the
 content, so halving it halves them, and the score stays where it was.
 
 **Output.** A probability between 0 and 1, reported over the sweep of assumed tumour DNA fractions (0.01 to 1.00)
-and over the four cancer types; it is read at the sample's fraction and type.
+and over the four cancer types; it is read at the sample's fraction and type. With the areas missing (6.5) it is
+`NA` at every fraction.
 **What the score is.** An estimate of an independent classification of homologous-recombination status, trained
 against the CHORD strata of the development cohort. It is not a prediction of
 the outcome of any treatment.
@@ -361,7 +364,7 @@ It is not a diagnostic output and no clinical claim attaches
 to it.
 
 The model is published as a file, `inst/extdata/jumble_hrd_model.json`, which `read_jumble_model_json()` refuses when
-its digest does not match its content.
+its container or feature-set version is not one this package provides, or its digest does not match its content.
 
 ---
 
@@ -455,9 +458,11 @@ homozygous deletions are a negligible share of bins.
 
 ### 8.4a Fitted Components
 
-`fitted_components` is the number of reference components the joint fit of the target bins admitted (4.5): on a
-large reference the leading components carrying at least 0.05 % of the components' variance each, at most 25; on a
-reference of 25 samples or fewer, all of them.
+`fitted_components` is the number of reference components the joint fit of the target bins used (4.5): of the
+components selected there (on a large reference the leading components carrying at least 0.05 % of the components'
+variance each, at most 25; on a reference of 25 samples or fewer, all of them), those left once every basis column
+that is numerically a combination of the columns before it (constant, reference median, GC, then the components in
+order) is dropped on the bins the fit is made on. It is 0 when no fit is made.
 
 ### 8.4b Sex From SNPs
 

@@ -1,7 +1,7 @@
 library(testthat)
 library(JumbleCNV)
 
-# Within-arm copy-number variability (compute_cn_variability(); docs/METHODS.md 6.7): continuous, length-weighted
+# Within-arm copy-number variability (compute_cn_variability(); docs/METHODS.md 6.5): continuous, length-weighted
 # areas on the 5 Mb bins of the copy-number features. Synthetic profiles on 1 Mb tiles with known events.
 
 flat_targets <- function(genome = "hg19") {
@@ -116,4 +116,20 @@ test_that("the arms measured are counted against the arms the build allows, the 
   # an assay with no bins on chromosome 5 measures two arms fewer
   v5 <- JumbleCNV:::compute_cn_variability(t[chromosome != "5"], genome = "hg19")
   expect_identical(v5$n_arms, length(from_bins) - 2L)
+})
+
+test_that("with no arm of three bins the areas are missing, not zero, and so is the score", {
+  t <- flat_targets()
+  areas <- c("var_gain", "var_loss", "var_focal_gain", "var_focal_loss")
+  flat <- JumbleCNV:::compute_cn_variability(t, genome = "hg19")
+  expect_false(anyNA(unlist(flat[, areas, with = FALSE])))
+  cases <- list(two_bins = t[chromosome == "3"][150:154], short_arm = t[chromosome == "18" & end <= 17e6],
+                empty = t[0], all_missing = data.table::copy(t)[, log2 := NA_real_])
+  for (nm in names(cases)) {
+    expect_warning(v <- JumbleCNV:::compute_cn_variability(cases[[nm]], genome = "hg19"), "No chromosome arm", info = nm)
+    expect_true(all(is.na(unlist(v[, areas, with = FALSE]))), info = nm)
+    expect_identical(c(v$n_bins, v$n_arms, v$arms_measurable), c(0L, 0L, flat$arms_measurable), info = nm)
+    sc <- compute_jumble_hrd(v, fractions = c(0.3, 0.9))
+    expect_true(all(is.na(unlist(sc[, jumble_hrd_cancer_types(), with = FALSE]))), info = nm)
+  }
 })

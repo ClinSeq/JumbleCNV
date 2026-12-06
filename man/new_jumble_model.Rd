@@ -21,7 +21,8 @@ new_jumble_model(
 \item{features}{Character vector of feature names used by the model, in payload order; each must be a feature the
 slot provides.}
 
-\item{payload}{For \code{linear} and \code{logistic}: \code{list(coefficients = c("(Intercept)" = ..., <feature> = ...))}.
+\item{payload}{For \code{linear} and \code{logistic}: \code{list(coefficients = c("(Intercept)" = ..., <feature> = ...))},
+stored as doubles.
 For \code{forest}: \code{list(type = "regression" | "classification", trees = list(...), classes, positive)}, each
 tree a list of equal-length vectors \code{left}, \code{right} (child node indices, both greater than the node's own
 index), \code{split_var} (index into \code{features}; \code{0} marks a leaf), \code{split_point} (go left when the

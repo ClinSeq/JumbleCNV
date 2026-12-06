@@ -14,7 +14,8 @@ A 32-character md5 string.
 }
 \description{
 The bin definition (chromosome, start, end of every bin, in order) identifies which counts files and references
-belong together. Computed with base R only.
+belong together. The digest is the md5 of one line per bin, \verb{chromosome<TAB>start<TAB>end} ended by a line
+feed, as UTF-8 bytes, so it is the same on every platform. Computed with base R only.
 }
 \examples{
 bins <- GenomicRanges::GRanges("1", IRanges::IRanges(c(1, 201, 401), c(200, 400, 600)))

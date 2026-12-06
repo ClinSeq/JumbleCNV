@@ -56,6 +56,10 @@ test_that("containers are refused when they do not match what the package provid
                "not provided by slot")
   expect_error(new_jumble_model("hrd", "linear", "z_var_loss", list(coefficients = c("(Intercept)" = 0))), "one per feature")
   expect_error(new_jumble_model("hrd", "spline", "z_var_loss", list()), "unknown model class")
+  for (cl in list(c("linear", "logistic"), NULL)) {
+    expect_error(new_jumble_model("hrd", cl, "z_var_loss", list(coefficients = c("(Intercept)" = 0, z_var_loss = 1))),
+                 "unknown model class")
+  }
   m <- new_jumble_model("hrd", "linear", "z_var_loss", list(coefficients = c("(Intercept)" = 0, z_var_loss = 1)))
   stale <- m; stale$feature_set_version <- "0"
   expect_error(validate_jumble_model(stale), "feature set version")
@@ -134,4 +138,11 @@ test_that("the digest is the same on every R version: a fixed model has a fixed 
   m <- new_jumble_model("hrd", "linear", c("z_var_focal_gain", "z_var_loss"),
                         list(coefficients = c("(Intercept)" = 1, z_var_focal_gain = -0.5, z_var_loss = 2)))
   expect_identical(m$digest, "879cb42ff40f7ee8b4be73dae7057a01")
+})
+
+test_that("a whole-number coefficient gives the same model and digest stored as integer or double", {
+  int <- export_linear_model(c("(Intercept)" = 1L, z_var_loss = 2L), "hrd")
+  dbl <- export_linear_model(c("(Intercept)" = 1, z_var_loss = 2), "hrd")
+  expect_identical(int$digest, dbl$digest)
+  expect_identical(int$payload$coefficients, dbl$payload$coefficients)
 })

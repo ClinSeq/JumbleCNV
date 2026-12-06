@@ -6,7 +6,7 @@
 \usage{
 compute_jumble_hrd(
   variability,
-  fractions = seq(0.01, 1, by = 0.01),
+  fractions = seq_len(100)/100,
   model = jumble_hrd_model()
 )
 }
@@ -19,8 +19,9 @@ copy-number feature table).}
 \item{model}{Model container for slot \code{hrd} (default: the bundled \code{\link{jumble_hrd_model}}).}
 }
 \value{
-A data.table with \code{fraction}, one column per cancer type (\code{NA} below a fraction of 0.05) and
-\code{calibrated} (\code{FALSE} below a fraction of 0.10).
+A data.table with \code{fraction}, one column per cancer type (\code{NA} below a fraction of 0.05, and at
+every fraction when an area is \code{NA}, as when no arm is measured) and \code{calibrated} (\code{FALSE} below a
+fraction of 0.10).
 }
 \description{
 The score over a sweep of assumed tumour DNA fractions and over the cancer types the model was trained for

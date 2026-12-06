@@ -724,18 +724,9 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
   # Export GENES
   tgt <- targets[is_target == TRUE]
   if (!is.null(allgenes) && nrow(tgt) > 0 && nrow(segments) > 0) {
-    # Map segmented CBS mean to bins via coordinate overlap (nearest for edge cases)
-    tgt[, seg_mean := as.numeric(NA)]
-    seg_gr <- GenomicRanges::makeGRangesFromDataFrame(segments,
-                seqnames.field = "chromosome", start.field = "start_pos", end.field = "end_pos")
-    tgt_gr <- GenomicRanges::makeGRangesFromDataFrame(tgt,
-                seqnames.field = "chromosome", start.field = "start", end.field = "end")
-    seg_ov <- GenomicRanges::nearest(tgt_gr, seg_gr, select = "arbitrary", ignore.strand = TRUE)
-    valid_seg <- !is.na(seg_ov)
-    if (any(valid_seg)) {
-      tgt[valid_seg, seg_mean := segments$mean[seg_ov[valid_seg]]]
-    }
-                 
+    # Each bin carries the value of the segment it was assigned to (`segment`); a bin in no segment has none
+    tgt[, seg_mean := segments$mean[segment]]
+
     generanges <- GenomicRanges::makeGRangesFromDataFrame(allgenes,
                                                           seqnames.field = "Chromosome/scaffold name",
                                                           start.field = "Gene start (bp)", end.field = "Gene end (bp)")
@@ -753,23 +744,28 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
       safe_median <- function(x) if (length(x) == 0 || all(is.na(x))) as.numeric(NA) else median(x, na.rm = TRUE)
       safe_min <- function(x) if (length(x) == 0 || all(is.na(x))) as.numeric(NA) else min(x, na.rm = TRUE)
       safe_max <- function(x) if (length(x) == 0 || all(is.na(x))) as.numeric(NA) else max(x, na.rm = TRUE)
-      
+      # 2^ segment values over the gene's exonic bins that have one, else over all its bins that have one
+      seg_values <- function(seg_mean, type) {
+        ok <- !is.na(seg_mean)
+        exonic <- ok & type %in% "exonic"
+        2^seg_mean[if (any(exonic)) exonic else ok]
+      }
+
+      # One row per annotated gene (name and coordinates): two genes with the same name stay two rows
       gene_metrics <- mapped[, .(
-        chromosome = chromosome[1],
-        start = as.numeric(gene_start[1]),
-        end = as.numeric(gene_end[1]),
         band = paste(unique(band[band != "" & band != "-"]), collapse = "-"),
         n_bins = as.integer(.N),
         exonic_bins = as.integer(sum(type == "exonic", na.rm = TRUE)),
         depth = as.integer(round(safe_median(count))),
-        segments = as.integer(data.table::uniqueN(segment)),
-        segmented_median = as.numeric(round(safe_median(2^seg_mean[if (any(type == "exonic", na.rm=TRUE)) type == "exonic" else TRUE]), 3)),
-        segmented_min = as.numeric(round(safe_min(2^seg_mean[if (any(type == "exonic", na.rm=TRUE)) type == "exonic" else TRUE]), 3)),
-        segmented_max = as.numeric(round(safe_max(2^seg_mean[if (any(type == "exonic", na.rm=TRUE)) type == "exonic" else TRUE]), 3)),
+        segments = as.integer(data.table::uniqueN(segment, na.rm = TRUE)),
+        segmented_median = as.numeric(round(safe_median(seg_values(seg_mean, type)), 3)),
+        segmented_min = as.numeric(round(safe_min(seg_values(seg_mean, type)), 3)),
+        segmented_max = as.numeric(round(safe_max(seg_values(seg_mean, type)), 3)),
         segmented_armlevel = as.numeric(round(safe_median(2^long_median), 3)),
         smooth_maf = as.numeric(round(safe_median(local_snp_bg), 3))
-      ), by = gene_symbol]
-      data.table::setnames(gene_metrics, "gene_symbol", "gene")
+      ), by = .(gene_symbol, chromosome, gene_start, gene_end)]
+      data.table::setnames(gene_metrics, c("gene_symbol", "gene_start", "gene_end"), c("gene", "start", "end"))
+      gene_metrics[, `:=`(start = as.numeric(start), end = as.numeric(end))]
       
       gene_metrics <- gene_metrics[gene != "" & !is.na(gene)]
       

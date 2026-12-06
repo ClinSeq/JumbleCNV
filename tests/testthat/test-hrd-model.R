@@ -187,8 +187,102 @@ test_that("a JSON file with an edited coefficient is refused", {
   expect_error(read_jumble_model_json(f), "digest mismatch")
 })
 
+test_that("a JSON file is read with the versions and output it states, and refused without them", {
+  skip_if_not_installed("jsonlite")
+  src <- tempfile(fileext = ".json")
+  write_jumble_model_json(jumble_hrd_model(), src)
+  expect_identical(read_jumble_model_json(src), jumble_hrd_model())
+  edited <- function(edit) {
+    j <- jsonlite::fromJSON(src, simplifyVector = FALSE)
+    j <- edit(j)
+    f <- tempfile(fileext = ".json")
+    writeLines(jsonlite::toJSON(j, auto_unbox = TRUE, digits = NA, pretty = TRUE, null = "null"), f)
+    f
+  }
+  expect_error(read_jumble_model_json(edited(function(j) { j$feature_set_version <- "4"; j })), "feature set version 4")
+  expect_error(read_jumble_model_json(edited(function(j) { j$container_version <- "2"; j })), "container version 2")
+  expect_error(read_jumble_model_json(edited(function(j) { j$output <- "fraction"; j })), "digest mismatch")
+  for (k in c("container_version", "feature_set_version", "output")) {
+    expect_error(read_jumble_model_json(edited(function(j) { j[[k]] <- NULL; j })), paste("lacks", k), info = k)
+  }
+  expect_error(read_jumble_model_json(edited(function(j) { names(j)[names(j) == "features"] <- "features_x"; j })),
+               "not a jumble_model JSON file")
+})
+
+test_that("models with whole-number, negative-zero or 17-digit coefficients round-trip through JSON", {
+  skip_if_not_installed("jsonlite")
+  round_trip <- function(m) {
+    f <- tempfile(fileext = ".json")
+    write_jumble_model_json(m, f)
+    read_jumble_model_json(f)
+  }
+  for (m in list(export_linear_model(c("(Intercept)" = 1, z_var_loss = 2), "hrd"),
+                 export_linear_model(c("(Intercept)" = -0, z_var_loss = 2), "hrd"),
+                 export_linear_model(c("(Intercept)" = 0.1 + 0.2, z_var_loss = 1 / 3, z_var_gain = -2 / 7), "hrd",
+                                     logistic = TRUE))) {
+    back <- round_trip(m)
+    expect_identical(back$digest, m$digest)
+    expect_identical(back$payload$coefficients, m$payload$coefficients)
+  }
+  # a container whose coefficients were stored as integers or with a negative zero is refused at writing, not written
+  # unreadable
+  m <- export_linear_model(c("(Intercept)" = 1, z_var_loss = 2), "hrd")
+  for (co in list(c("(Intercept)" = 1L, z_var_loss = 2L), c("(Intercept)" = -0, z_var_loss = 2))) {
+    m$payload$coefficients <- co
+    m$digest <- JumbleCNV:::model_digest(m)
+    expect_error(write_jumble_model_json(m, tempfile(fileext = ".json")), "does not read back from JSON")
+  }
+  # what JSON cannot carry is named
+  noted <- new_jumble_model("hrd", "linear", "z_var_loss", list(coefficients = c("(Intercept)" = 1, z_var_loss = 2),
+                                                                note = "fitted with lm"))
+  expect_error(write_jumble_model_json(noted, tempfile(fileext = ".json")), "payload also holds note")
+  expect_error(write_jumble_model_json(export_linear_model(c("(Intercept)" = 1, z_var_loss = Inf), "hrd"),
+                                       tempfile(fileext = ".json")), "not finite")
+})
+
 test_that("a forest model is not written as JSON", {
   skip_if_not_installed("jsonlite")
   m <- jumble_hrd_model(); m$class <- "forest"
   expect_error(write_jumble_model_json(m, tempfile()), "linear and logistic|digest|payload")
+})
+
+test_that("the fraction of 0.10 is calibrated and 0.05 is scored, also on a grid built with seq()", {
+  v <- variability_fixture()
+  for (fr in list(NULL, seq(0.01, 1.00, by = 0.01))) {
+    tab <- if (is.null(fr)) compute_jumble_hrd(v) else compute_jumble_hrd(v, fractions = fr)
+    expect_identical(tab$calibrated[9:11], c(FALSE, TRUE, TRUE))
+    expect_identical(is.na(tab$Ovary[4:5]), c(TRUE, FALSE))
+  }
+  expect_identical(compute_jumble_hrd(v)$fraction[10], 0.1)
+})
+
+test_that("missing areas give no score at any fraction, also read back from CSV, and the sweep still plots", {
+  na_v <- data.table::data.table(var_gain = NA_real_, var_loss = NA_real_, var_focal_gain = NA_real_,
+                                 var_focal_loss = NA_real_, n_bins = 0L, n_arms = 0L, arms_measurable = 40L)
+  types <- jumble_hrd_cancer_types()
+  expect_true(all(is.na(unlist(compute_jumble_hrd(na_v, fractions = c(0.3, 0.9))[, types, with = FALSE]))))
+  f <- tempfile(fileext = ".csv")
+  data.table::fwrite(na_v, f)
+  back <- data.table::fread(f)
+  sc <- compute_jumble_hrd(back)
+  expect_true(all(is.na(unlist(sc[, types, with = FALSE]))))
+  g <- tempfile(fileext = ".csv")
+  data.table::fwrite(sc, g)
+  expect_s3_class(ggplot2::ggplot_build(plot_jumble_hrd(data.table::fread(g))), "ggplot_built")
+  expect_false(anyNA(unlist(compute_jumble_hrd(variability_fixture(0, 0, 0, 0), fractions = c(0.3, 0.9))[, types, with = FALSE])))
+})
+
+test_that("a supplied model is not asked to score missing areas", {
+  refuses_missing <- function(d) if (anyNA(d)) stop("missing values in newdata") else rep(0.5, nrow(d))
+  na_v <- data.table::data.table(var_gain = NA_real_, var_loss = NA_real_, var_focal_gain = NA_real_, var_focal_loss = NA_real_)
+  cu <- JumbleCNV:::compute_custom_hrd(na_v, refuses_missing, fractions = c(0.3, 0.9))
+  expect_identical(names(cu), c("fraction", jumble_hrd_cancer_types()))
+  expect_true(all(is.na(unlist(cu[, jumble_hrd_cancer_types(), with = FALSE]))))
+  expect_identical(JumbleCNV:::compute_custom_hrd(variability_fixture(), refuses_missing, fractions = c(0.3, 0.9))$Ovary, c(0.5, 0.5))
+  # a container that does not use the missing area gives no score either, in both tables
+  part <- export_linear_model(c("(Intercept)" = 0.1, z_var_loss = 0.5), "hrd", logistic = TRUE)
+  one_na <- data.table::data.table(var_gain = NA_real_, var_loss = 90, var_focal_gain = 20, var_focal_loss = 15)
+  types <- jumble_hrd_cancer_types()
+  expect_true(all(is.na(unlist(compute_jumble_hrd(one_na, c(0.3, 0.9), model = part)[, types, with = FALSE]))))
+  expect_true(all(is.na(unlist(JumbleCNV:::compute_custom_hrd(one_na, part, c(0.3, 0.9))[, types, with = FALSE]))))
 })

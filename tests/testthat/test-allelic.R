@@ -131,3 +131,34 @@ test_that("the log2 pass cuts at a gap of 5 Mb or more between bin centres", {
   expect_identical(seg$bp_source, c("chromosome", "gap"))
   expect_equal(seg$bp_lo[2], targets$end[40]); expect_equal(seg$bp_hi[2], targets$start[41])
 })
+
+test_that("one allelic breakpoint confirms at most one breakpoint of the log ratios", {
+  # 200 kb bins centred at the given positions; the cuts are set by hand, so only the merge is tested
+  merge_with <- function(centres, cuts, lo, hi) {
+    t <- data.table::data.table(chromosome = "1", start = centres - 1e5 + 1, end = centres + 1e5, log2 = 0)
+    cc <- JumbleCNV:::cbs_cuts(t, alpha = 0.01, nperm = 100)
+    src <- ifelse(diff(centres)[cuts] >= JumbleCNV:::SEGMENT_MAX_GAP, "gap", "log2")
+    cc$chrom[[1]]$cuts <- data.table::data.table(cut = cuts, lo = t$end[cuts], hi = t$start[cuts + 1], source = src)
+    JumbleCNV:::cbs_segments(cc, data.table::data.table(chromosome = "1", lo = lo, hi = hi, forced = FALSE))$segments
+  }
+  mb <- (1:20) * 1e6
+  # two log2 cuts in one interval: only the one nearer its middle
+  expect_identical(merge_with(mb, c(8L, 12L), 7.4e6, 12.7e6)$bp_source, c("chromosome", "both", "log2"))
+  expect_identical(merge_with(mb, c(8L, 12L), 7.9e6, 13.4e6)$bp_source, c("chromosome", "log2", "both"))
+  # a cut in the interval, and another at the bin boundary the breakpoint would take: only the one in the interval
+  gapped <- c((1:10) * 1e6, (14:23) * 1e6)
+  expect_identical(merge_with(gapped, c(9L, 10L), 9.2e6, 11.9e6)$bp_source, c("chromosome", "both", "log2"))
+  # a log2 cut and a gap cut in the interval: the log2 cut, the gap cut keeps "gap"
+  gap <- c((1:10) * 1e6, (20:29) * 1e6)
+  expect_identical(merge_with(gap, c(8L, 10L), 8e6, 19e6)$bp_source, c("chromosome", "both", "gap"))
+  # no cut in the interval but one at its bin boundary: that cut, and no second cut at the same place
+  one <- merge_with(mb, 10L, 10.1e6, 10.4e6)
+  expect_identical(one$bp_source, c("chromosome", "both"))
+  expect_identical(one$nbrOfLoci, c(10L, 10L))
+  # a gap cut alone in the interval, or at its bin boundary: the gap cut, which keeps "gap" and its own bounds
+  only_gap <- merge_with(gap, 10L, 8e6, 19e6)
+  expect_identical(only_gap$bp_source, c("chromosome", "gap"))
+  at_gap <- merge_with(c((1:10) * 1e6, (17:26) * 1e6), 10L, 10.15e6, 10.9e6)
+  expect_identical(at_gap$bp_source, c("chromosome", "gap"))
+  expect_equal(at_gap$bp_lo[2], 10.1e6)
+})

@@ -49,7 +49,8 @@ chromosome_style_of <- function(ranges) {
 #' Digest of a bin definition
 #'
 #' The bin definition (chromosome, start, end of every bin, in order) identifies which counts files and references
-#' belong together. Computed with base R only.
+#' belong together. The digest is the md5 of one line per bin, `chromosome<TAB>start<TAB>end` ended by a line
+#' feed, as UTF-8 bytes, so it is the same on every platform. Computed with base R only.
 #' @param ranges A `GRanges` of bins.
 #' @return A 32-character md5 string.
 #' @examples
@@ -57,11 +58,8 @@ chromosome_style_of <- function(ranges) {
 #' bin_definition_digest(bins)
 #' @export
 bin_definition_digest <- function(ranges) {
-  tmp <- tempfile(fileext = ".tsv")
-  on.exit(unlink(tmp))
-  writeLines(paste(as.character(GenomicRanges::seqnames(ranges)), GenomicRanges::start(ranges),
-                   GenomicRanges::end(ranges), sep = "\t"), tmp)
-  unname(tools::md5sum(tmp))
+  md5_of_lines(paste(as.character(GenomicRanges::seqnames(ranges)), GenomicRanges::start(ranges),
+                     GenomicRanges::end(ranges), sep = "\t"))
 }
 
 #' Check a counts object or file

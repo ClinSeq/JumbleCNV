@@ -20,12 +20,13 @@ HRD_MIN_BINS_PER_ARM <- 3
 #' than three bins is not measured (its bins enter no sum, after the arm medians and the trend are computed on the
 #' full chromosome): a one-bin arm has no within-arm deviation, and a two-bin arm's is a difference of two values
 #' that the arm median halves, not a measurement of variability. On the package's bins these are the acrocentric short
-#' arms and 18p.
+#' arms and 18p. When no arm is measured, the four areas are \code{NA} and a warning says so; a flat profile has
+#' areas of zero.
 #'
 #' @param targets Targets data.table with \code{chromosome}, \code{start}, \code{end}, \code{log2} and \code{segment}.
 #' @param genome Genome build for the arm definitions (\code{"hg19"} or \code{"hg38"}).
 #' @return A one-row data.table: \code{var_gain}, \code{var_loss}, \code{var_focal_gain}, \code{var_focal_loss}
-#'   (Mb times log2 ratio), \code{n_bins} (the bins measured, on arms of at least three), \code{n_arms} (the arms
+#'   (Mb times log2 ratio; \code{NA} when no arm is measured), \code{n_bins} (the bins measured, on arms of at least three), \code{n_arms} (the arms
 #'   measured), \code{arms_measurable} (the arms of chromosomes 1 to 22 and X with at least three bins in the build,
 #'   whatever the assay: 40 on hg19 and hg38), \code{bin_mb} (5) and \code{trend_mb} (25).
 #' @noRd
@@ -36,11 +37,17 @@ compute_cn_variability <- function(targets, genome = "hg19") {
   w <- (bins$end - bins$start) / 1e6
   d <- bins$log2 - bins$arm_median
   f <- bins$log2 - bins$long_median
+  measured <- nrow(bins) > 0                     # no arm measured: the areas are missing, not zero
+  if (!measured) {
+    warning("No chromosome arm has ", HRD_MIN_BINS_PER_ARM, " or more measured 5 Mb bins; the variability areas ",
+            "and the JumbleHRD score are not computed (NA).", call. = FALSE)
+  }
+  area <- function(x) if (measured) sum(w * x) else NA_real_
   data.table(
-    var_gain = sum(w * pmax(0, d)),
-    var_loss = sum(w * pmax(0, -d)),
-    var_focal_gain = sum(w * pmax(0, pmin(d, f))),
-    var_focal_loss = sum(w * pmax(0, pmin(-d, -f))),
+    var_gain = area(pmax(0, d)),
+    var_loss = area(pmax(0, -d)),
+    var_focal_gain = area(pmax(0, pmin(d, f))),
+    var_focal_loss = area(pmax(0, pmin(-d, -f))),
     n_bins = nrow(bins),
     n_arms = data.table::uniqueN(bins$arm),
     arms_measurable = length(measurable_arms(genome)),

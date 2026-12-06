@@ -10,9 +10,11 @@ SEGMENT_MAX_GAP <- 5e6
 #' `SEGMENT_MAX_GAP` or more apart. The smoothing step removes single-bin outliers before CBS, improving detection of
 #' focal deletions.
 #'
-#' Breakpoints found from allelic imbalance ([allelic_breakpoints()]) are merged in: one that lies in the same
-#' interval as a breakpoint of the log ratios is the same event, resolved to the bin by the depth channel; any other
-#' is placed at the midpoint between its two flanking heterozygous sites, and that interval is kept on the segment
+#' Breakpoints found from allelic imbalance ([allelic_breakpoints()]) are merged in: one whose interval holds a cut, or
+#' would be placed at the bin boundary of one, is that cut, resolved to the bin by the depth channel (in the interval a
+#' breakpoint of the log ratios before a cut of the gap rule, and of several the one nearest its middle); a breakpoint
+#' of the log ratios becomes `both`, any other cut keeps its source. Any other allelic breakpoint is placed after the
+#' last bin whose centre lies at or before the middle of its interval, and that interval is kept on the segment
 #' (`bp_lo`, `bp_hi`) rather than rounded to anything. Each segment's `bp_source` says what made its start:
 #' `chromosome`, `gap`, `log2`, `allelic` or `both`.
 #'
@@ -89,8 +91,11 @@ cbs_segment_bounds <- function(cc) {
 #' Segments from the cuts, the allelic breakpoints merged in
 #'
 #' The second half of [run_cbs()]. An allelic breakpoint whose interval (between two heterozygous sites) holds a
-#' log2 cut is the same event (`both`); any other becomes a cut after the last bin whose centre lies before the
-#' interval's midpoint, carrying the interval as `bp_lo`, `bp_hi`.
+#' log2 cut is the same event (`both`); with several, the one nearest the interval's middle, and a cut of the gap
+#' rule (which keeps `gap`) only when the interval holds no other. Any other would become a cut after the last bin
+#' whose centre lies at or before the interval's middle: if a cut is already there it is the same event (a log2 cut
+#' becomes `both`, any other keeps its source), otherwise the new cut carries the interval as `bp_lo`, `bp_hi`. One
+#' allelic breakpoint marks or adds at most one cut.
 #'
 #' @param cc The cuts of [cbs_cuts()].
 #' @inheritParams run_cbs
@@ -114,10 +119,17 @@ cbs_segments <- function(cc, breakpoints = NULL) {
     cut_tab <- data.table::copy(ch$cuts)
     if (!is.null(abp)) {
       for (a in which(abp$chrom == chrom)) {
-        lo_a <- abp$lo[a]; hi_a <- abp$hi[a]
-        k <- sum(mid <= (lo_a + hi_a) / 2)                   # the new cut would fall after row k
-        same <- which(((cut_tab$lo + cut_tab$hi) / 2 >= lo_a & (cut_tab$lo + cut_tab$hi) / 2 <= hi_a) | cut_tab$cut == k)
+        lo_a <- abp$lo[a]; hi_a <- abp$hi[a]; mid_a <- (lo_a + hi_a) / 2
+        k <- sum(mid <= mid_a)                               # the new cut would fall after row k
+        cut_mid <- (cut_tab$lo + cut_tab$hi) / 2
+        # one cut at most: of those in the interval the nearest its middle, a log2 cut before a gap cut; with none
+        # in it, the cut already after row k
+        inside <- which(cut_mid >= lo_a & cut_mid <= hi_a)
+        not_gap <- inside[cut_tab$source[inside] != "gap"]
+        same <- if (length(not_gap) > 0) not_gap else inside
+        if (length(same) == 0) same <- which(cut_tab$cut == k)
         if (length(same) > 0) {                              # the depth channel already has this breakpoint
+          same <- same[which.min(abs(cut_mid[same] - mid_a))]
           cut_tab[same, source := data.table::fifelse(source == "log2", "both", source)]
           next
         }
@@ -280,7 +292,7 @@ annotate_segments <- function(segments, gene_table = NULL, exons = NULL, allgene
       }
     }
 
-    if (!is.null(exon_overlap) && n_genes <= 10) {
+    if (!is.null(exon_overlap)) {
       gene_ix <- gene_overlap[queryHits == i]$subjectHits
       if (length(gene_ix) > 0) {
         listed <- gene_table[gene_ix]
@@ -313,7 +325,7 @@ annotate_segments <- function(segments, gene_table = NULL, exons = NULL, allgene
 #' @param snp_table Classified SNP table (`site_class`), or `NULL` for the log2 pass alone.
 #' @param sex `"male"`, `"female"` or `NA`: whether X enters the allelic pass.
 #' @return A list containing the segment table, the updated targets with segment IDs, and `allelic` (`phi`, `n_het`,
-#'   `n_breakpoints`; `NULL` without SNPs).
+#'   `n_breakpoints`, the segments whose start is `allelic` or `both`; `NULL` without SNPs).
 #' @noRd
 segment_data <- function(targets, alpha = NULL, gene_table = NULL, exons = NULL, allgenes = NULL, cytobands = NULL,
                          snp_table = NULL, sex = NA_character_) {

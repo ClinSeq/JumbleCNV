@@ -227,3 +227,14 @@ sanitize_legacy_counts <- function(counts) {
   counts$ranges <- gr
   return(counts)
 }
+
+#' md5 of text lines written as UTF-8, each ended by a line feed: the same bytes, and so the same digest, on every
+#' platform
+#' @noRd
+md5_of_lines <- function(lines) {
+  f <- tempfile()
+  on.exit(unlink(f))
+  con <- file(f, open = "wb")
+  tryCatch(writeLines(enc2utf8(as.character(lines)), con, sep = "\n", useBytes = TRUE), finally = close(con))
+  unname(tools::md5sum(f))
+}

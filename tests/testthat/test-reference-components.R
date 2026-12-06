@@ -75,3 +75,40 @@ test_that("dropping the noise tail is what makes the fit quick on a large refere
   t_all <- system.time(JumbleCNV:::fit_l1_tv(y, X, min_share = 0, max_components = Inf))[["elapsed"]]
   expect_lt(t_sel, t_all)
 })
+
+test_that("a component that adds nothing to the columns before it is neither fitted nor counted", {
+  X <- basis_with(2, c(10, 5), n = 300L)
+  set.seed(8)
+  y <- 0.3 * X[, "refmedian"] + 0.2 * X[, "PC1"] + rnorm(300, sd = 0.05)
+  for (dep in list(X[, "PC1"] - 2 * X[, "PC2"], X[, "PC1"])) {
+    Xdep <- cbind(X, PC3 = dep)
+    expect_identical(attr(fit_l1_tv(y, Xdep), "n_components"), 2L)
+    expect_identical(attr(fit_robust_joint(y, Xdep), "n_components"), 2L)
+    expect_equal(as.numeric(fit_l1_tv(y, Xdep)), as.numeric(fit_l1_tv(y, X)), tolerance = 1e-10)
+    expect_equal(as.numeric(fit_robust_joint(y, Xdep)), as.numeric(fit_robust_joint(y, X)), tolerance = 1e-10)
+  }
+})
+
+test_that("the fit is made when the bins outnumber the independent columns, however many dependent ones there are", {
+  set.seed(9)
+  n <- 20L
+  X <- cbind(`(Intercept)` = 1, refmedian = rnorm(n), PC1 = rnorm(n))
+  Xwide <- cbind(X, vapply(2:26, function(k) X[, "PC1"], numeric(n)))
+  colnames(Xwide)[-(1:3)] <- paste0("PC", 2:26)
+  y <- 0.5 + 0.3 * X[, "refmedian"] + rnorm(n, sd = 0.01)
+  expect_equal(as.numeric(fit_l1_tv(y, Xwide)), as.numeric(fit_l1_tv(y, X)), tolerance = 1e-10)
+  expect_equal(as.numeric(fit_robust_joint(y, Xwide)), as.numeric(fit_robust_joint(y, X)), tolerance = 1e-10)
+  expect_lt(max(abs(y - fit_l1_tv(y, Xwide))), 0.05)
+})
+
+test_that("components without variance are neither kept nor counted", {
+  set.seed(10)
+  n <- 200L
+  X <- cbind(`(Intercept)` = 1, refmedian = rnorm(n))
+  Xflat <- cbind(X, matrix(0, n, 40, dimnames = list(NULL, paste0("PC", 1:40))))
+  y <- 0.3 * X[, "refmedian"] + rnorm(n, sd = 0.05)
+  expect_length(pc_names(JumbleCNV:::select_reference_components(Xflat)), 0)
+  expect_identical(attr(fit_l1_tv(y, Xflat), "n_components"), 0L)
+  expect_identical(attr(fit_robust_joint(y, Xflat), "n_components"), 0L)
+  expect_equal(as.numeric(fit_l1_tv(y, Xflat)), as.numeric(fit_l1_tv(y, X)), tolerance = 1e-10)
+})

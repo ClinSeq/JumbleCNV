@@ -20,11 +20,14 @@ validated model.
 }
 \description{
 A linear or logistic container written as plain JSON.
-The file carries the fields of the container (coefficients at 15 significant digits, which
-reproduce coefficients written as decimal literals exactly) and the digest computed over them. Reading rebuilds the container from the file and
-refuses it when the digest the file records differs from the rebuilt container's, so an edited coefficient is
-caught. The bundled JumbleHRD model ships as \code{inst/extdata/jumble_hrd_model.json}. Forest models are
-written with \code{\link{write_jumble_model}} only.
+The file carries the fields of the container (coefficients at 15 significant digits, or at 17 where 15 would not
+read back as the same numbers) and the digest computed over them. Reading takes every field from the file and checks
+it as \code{\link{validate_jumble_model}} does: a file without its container version, feature-set version or output
+kind is refused, as is one whose versions this package does not provide, or whose recorded digest differs from the
+digest over its defining fields (every field but \code{provenance} and \code{written_by}), so an edited
+coefficient, version or output kind is caught. The bundled JumbleHRD model ships as
+\code{inst/extdata/jumble_hrd_model.json}. Forest models, and models whose payload holds more than the coefficients
+or a coefficient that is not finite, are written with \code{\link{write_jumble_model}} only.
 }
 \examples{
 f <- tempfile(fileext = ".json")

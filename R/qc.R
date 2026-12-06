@@ -12,7 +12,7 @@
 #' @param snp_vcf Path to the SNP VCF (optional; recorded only).
 #' @param somatic_vcf Path to the somatic VCF (optional; recorded only).
 #' @param sample_name Sample name.
-#' @param fitted_components Reference components the joint fit admitted (from `normalize_sample()`), else `NA`.
+#' @param fitted_components Reference components the joint fit used (from `normalize_sample()`), else `NA`.
 #' @return A one-row data.table: the sample and input file names, then the measurements.
 #' @importFrom data.table data.table
 #' @noRd

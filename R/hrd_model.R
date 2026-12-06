@@ -124,13 +124,14 @@ jumble_hrd_features <- function(variability, fraction, cancer_type) {
 #' @param fractions Assumed tumour DNA fractions, at least one, each in (0, 1] (default: 0.01 to 1.00 by 0.01, as the
 #'   copy-number feature table).
 #' @param model Model container for slot \code{hrd} (default: the bundled \code{\link{jumble_hrd_model}}).
-#' @return A data.table with \code{fraction}, one column per cancer type (\code{NA} below a fraction of 0.05) and
-#'   \code{calibrated} (\code{FALSE} below a fraction of 0.10).
+#' @return A data.table with \code{fraction}, one column per cancer type (\code{NA} below a fraction of 0.05, and at
+#'   every fraction when an area is \code{NA}, as when no arm is measured) and \code{calibrated} (\code{FALSE} below a
+#'   fraction of 0.10).
 #' @examples
 #' v <- data.table::data.table(var_gain = 120, var_loss = 90, var_focal_gain = 20, var_focal_loss = 15)
 #' compute_jumble_hrd(v, fractions = c(0.3, 0.6))
 #' @export
-compute_jumble_hrd <- function(variability, fractions = seq(0.01, 1.00, by = 0.01), model = jumble_hrd_model()) {
+compute_jumble_hrd <- function(variability, fractions = seq_len(100) / 100, model = jumble_hrd_model()) {
   needed <- c("var_gain", "var_loss", "var_focal_gain", "var_focal_loss")
   missing_cols <- setdiff(needed, names(variability))
   if (length(missing_cols)) {
@@ -142,14 +143,16 @@ compute_jumble_hrd <- function(variability, fractions = seq(0.01, 1.00, by = 0.0
     stop("fractions must be at least one number, each in (0, 1].", call. = FALSE)
   }
   out <- data.table::data.table(fraction = fractions)
-  below <- fractions < HRD_FRACTION_FLOOR
+  at <- round(fractions, 10)                   # a fraction built by seq() as 0.0999... is 0.10 for the floors
+  below <- at < HRD_FRACTION_FLOOR
+  missing_area <- anyNA(vapply(needed, function(a) as.numeric(variability[[a]][1]), numeric(1)))
   for (ct in jumble_hrd_cancer_types()) {
-    feats <- hrd_feature_grid(variability, fractions, ct)
-    v <- as.numeric(predict_jumble_model(model, feats))
+    v <- if (missing_area) rep(NA_real_, length(fractions)) else
+      as.numeric(predict_jumble_model(model, hrd_feature_grid(variability, fractions, ct)))
     v[below] <- NA_real_                       # not reported below the floor
     out[, (ct) := v]
   }
-  out[, calibrated := fractions >= HRD_CALIBRATION_FLOOR]
+  out[, calibrated := at >= HRD_CALIBRATION_FLOOR]
   out[]
 }
 
@@ -171,18 +174,21 @@ hrd_feature_grid <- function(variability, fractions, cancer_type) {
 #' same sweep of assumed tumour DNA fractions and the same cancer types, and writes it as
 #' \code{<sample>.custom_hrd.csv}. The model may be a container for the \code{hrd} slot, a plain function of the
 #' feature data frame, or a fitted object evaluated through \code{predict()}. The score is reported as the model
-#' gives it.
+#' gives it; when an area is \code{NA} (no arm measured) the model is not called and the score is \code{NA}.
 #'
 #' @param variability One-row table from \code{compute_cn_variability()}.
 #' @param model The supplied model.
 #' @param fractions Assumed tumour DNA fractions.
 #' @return A data.table with \code{fraction} and one column per cancer type, or \code{NULL} without a model.
 #' @noRd
-compute_custom_hrd <- function(variability, model, fractions = seq(0.01, 1.00, by = 0.01)) {
+compute_custom_hrd <- function(variability, model, fractions = seq_len(100) / 100) {
   if (is.null(model)) return(NULL)
   out <- data.table::data.table(fraction = as.numeric(fractions))
+  areas <- vapply(c("var_gain", "var_loss", "var_focal_gain", "var_focal_loss"),
+                  function(a) as.numeric(variability[[a]][1]), numeric(1))
   for (ct in jumble_hrd_cancer_types()) {
-    out[, (ct) := apply_hrd_model(model, hrd_feature_grid(variability, fractions, ct))]
+    # a missing area (no arm measured) gives no score, and the model is not called
+    out[, (ct) := if (anyNA(areas)) NA_real_ else apply_hrd_model(model, hrd_feature_grid(variability, fractions, ct))]
   }
   out[]
 }

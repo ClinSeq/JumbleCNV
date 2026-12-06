@@ -64,7 +64,7 @@ One row per bin of the reference's bin definition (target and background bins), 
 | `refmedian`, `refmedian_short` | reference median log ratio of the bin, all and short fragments (`_short` columns `NA` unless `short_fragment_track = TRUE`, a research option) |
 | `rawLR`, `rawLR_short` | log2 count centred on the sample's backbone median, the input of the joint reference fit (no GC or reference correction applied) |
 | `log2`, `log2_short` | normalised log2 ratio, all and short fragments; `NA` for bins excluded by the reference |
-| `segment` | segment number (see `.cns`) |
+| `segment` | segment number (see `.cns`); `NA` for a bin in no segment, such as one excluded by the reference |
 | `smooth_log2` | running median of `log2` (k = 7) within the chromosome |
 | `long_median` | 25 Mb-scale running median from the copy-number feature binning, mapped to the bin (`NA` without SNPs or model) |
 | `local_snp_bg` | expected germline minor-allele fraction near the bin (`NA` without SNPs) |
@@ -107,9 +107,11 @@ Tab-separated: `ID` (sample), `chrom` (numeric; X = 23, Y = 24), `loc.start`, `l
 
 ## `<sample>.genes.csv`: gene table (only with gene annotation in the reference)
 
-CSV, one row per gene overlapping target bins: `gene`, `chromosome`, `start`, `end`, `band`, `n_bins`, `exonic_bins`,
-`depth` (median count), `segments` (number of distinct segments over the gene), `segmented_median`, `segmented_min`,
-`segmented_max` (`2^` segment value over the gene's exonic bins, or all its bins), `segmented_armlevel`
+CSV, one row per annotated gene overlapping target bins; two annotated genes with the same name are two rows, each with
+its own `chromosome`, `start` and `end`. Columns: `gene`, `chromosome`, `start`, `end`, `band`, `n_bins`, `exonic_bins`,
+`depth` (median count), `segments` (distinct segments the gene's bins belong to; 0 when none does), `segmented_median`,
+`segmented_min`, `segmented_max` (`2^` value of each bin's own segment, over the gene's exonic bins that belong to a
+segment, else over all its bins that do; `NA` when none does), `segmented_armlevel`
 (`2^long_median`), `smooth_maf` (median `local_snp_bg`), `snps` (germline SNPs in the gene), `maf` (their median
 minor-allele fraction).
 
@@ -142,25 +144,26 @@ CSV, one row; the 21 columns are documented in `docs/QC_METRICS.md` and defined 
 `noise_expected` (the Poisson floor at the sample's depths), `noise_residual` (the noise beyond it), `gc_bias_raw`
 and `gc_bias_residual` (the spread of a GC curve before and after correction), `waviness` (slow wander within
 genes), `dropout_fraction` (backbone-weighted share of autosomal target bins far below the reference's expectation),
-`fitted_components` (reference components the joint fit admitted). Provenance: `tumour_fraction` and `tumour_fraction_source` (an externally supplied tumour DNA
+`fitted_components` (reference components the joint fit used). Provenance: `tumour_fraction` and `tumour_fraction_source` (an externally supplied tumour DNA
 fraction and `"external"`, else `NA`), `snp_mode` (`tumour_only`, `tumour_normal`),
 `snp_input` (as in the manifest), `allele_overdispersion` (how many times more than binomial read sampling the
 heterozygous allele ratios scatter; 1 or more; `docs/METHODS.md` 5.3) and `allelic_breakpoints` (a diagnostic of the
-segmentation: breakpoints the allelic pass added or confirmed) and
+segmentation: the number of segments whose start the allelic pass added or confirmed, `allelic` or `both`) and
 `sex_from_snps` (from the heterozygous density on X; NA without a SNP VCF).
 
 ## `<sample>.cn_variability.csv`: within-arm copy-number variability
 
 CSV, one row, on every run: `var_gain`, `var_loss`, `var_focal_gain`, `var_focal_loss` (length-weighted areas, Mb
-times log2 ratio, on the 5 Mb bins of the copy-number features; definitions in `docs/METHODS.md` 6.5), `n_bins` (5 Mb
+times log2 ratio, on the 5 Mb bins of the copy-number features, empty (`NA`) when `n_arms` is 0; definitions in `docs/METHODS.md` 6.5), `n_bins` (5 Mb
 bins measured, on arms of at least three), `n_arms` (arms measured), `arms_measurable` (arms of chromosomes 1 to 22
 and X that the build gives at least three bins, whatever the assay), `bin_mb` (5) and `trend_mb` (25).
 
 ## `<sample>.jumble_hrd.csv`: the JumbleHRD score
 
 CSV, one row per assumed tumour DNA fraction `fraction` (0.01 to 1.00), on every run: one column per cancer type the
-model was fitted for (`Breast`, `Ovary`, `Pancreas`, `Prostate`), each a probability between 0 and 1 or `NA` below a
-tumour DNA fraction of 0.05, where the areas cannot support a score; `calibrated` (`FALSE` below a fraction of 0.10,
+model was fitted for (`Breast`, `Ovary`, `Pancreas`, `Prostate`), each a probability between 0 and 1, or `NA` below a
+tumour DNA fraction of 0.05, where the areas cannot support a score, and at every fraction when the areas are `NA`
+(no arm measured); `calibrated` (`FALSE` below a fraction of 0.10,
 where the score still orders samples but is on a lower scale — see
 `docs/METHODS.md` 6.6); and `at_supplied_fraction` (`TRUE` on the row nearest an externally supplied
 `tumour_fraction`, else `FALSE`). The model
@@ -171,7 +174,7 @@ and its limits are in `docs/METHODS.md` 6.6.
 CSV, the same shape as `<sample>.jumble_hrd.csv`: one row per assumed tumour DNA fraction, one column per cancer
 type, and `at_supplied_fraction`. The model supplied through `run_jumble(hrd_model_file = )` is applied to the same
 features as JumbleHRD; a model that uses only some of them gives the same value in every type column. The score is
-reported as the model gives it, with no scaling.
+reported as the model gives it, with no scaling; `NA` when the areas are `NA`.
 
 ## Plots
 

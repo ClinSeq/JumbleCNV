@@ -74,3 +74,10 @@ test_that("a target bin past a chromosome end stops the counting", {
   expect_error(JumbleCNV:::check_bins_within_chromosomes(mt, c(MT = 16569)), "1 target bin\\(s\\) extend past a chromosome end \\(first on chromosome MT\\)")
   expect_null(JumbleCNV:::check_bins_within_chromosomes(mt[1], c(MT = 16569)))
 })
+
+test_that("the bin-definition digest is the md5 of one line-feed-ended line per bin", {
+  bins <- GenomicRanges::GRanges("1", IRanges::IRanges(c(1, 201, 401), c(200, 400, 600)))
+  f <- tempfile()
+  writeBin(charToRaw("1\t1\t200\n1\t201\t400\n1\t401\t600\n"), f)
+  expect_identical(bin_definition_digest(bins), unname(tools::md5sum(f)))
+})

@@ -87,8 +87,7 @@ whose kind differs from the reference's, and `run_jumble()` counts a BAM file as
 
 The bins of a panel follow from the BED and the chromosome lengths (`create_target_bins`, `create_background_bins`);
 whole-genome bins from the chromosome lengths and a bin size (`create_wgs_bins`: bins from each chromosome's first base, the last ending at least one and less than two bin lengths before its end). These are frozen.
-`bin_definition_digest()` gives a bin set's md5, recorded in
-the TSV format and usable in any manifest.
+`bin_definition_digest()` gives a bin set's md5: of one line per bin, `chromosome<TAB>start<TAB>end` ended by a line feed, as UTF-8 bytes. It is recorded in the TSV format and usable in any manifest.
 
 ## The TSV format (`.counts.tsv`, `.counts.tsv.gz`)
 

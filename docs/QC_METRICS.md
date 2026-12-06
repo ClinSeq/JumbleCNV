@@ -22,13 +22,13 @@ linear fraction units where it is a measurement. Definitions:
 | 11 | `gc_bias_residual` | The same on the corrected log2 |
 | 12 | `waviness` | Bin-count-weighted median over genes (at least ten bins; windows of 15 bins where genes are few) of the standard deviation of the running median (k = 5) of the corrected log2, as a fraction |
 | 13 | `dropout_fraction` | Backbone-weighted share of target bins whose count is below half of the reference's expectation for that bin |
-| 14 | `fitted_components` | Reference components the joint fit of the target bins admitted |
+| 14 | `fitted_components` | Reference components the joint fit of the target bins used; 0 when no fit is made (`docs/METHODS.md` 8.4a) |
 | 15 | `tumour_fraction` | Externally supplied tumour DNA fraction, else NA |
 | 16 | `tumour_fraction_source` | `external` when supplied, else NA |
 | 17 | `snp_mode` | `tumour_only` or `tumour_normal`: how SNP sites were classified |
 | 18 | `snp_input` | What the SNP VCF held: `normal_genotyped`, `unfiltered` or `het_filtered` (inferred; `docs/METHODS.md` 8.5) |
 | 19 | `allele_overdispersion` | How many times more than binomial read sampling the heterozygous allele ratios scatter (1 or more; `docs/METHODS.md` 5.3) |
-| 20 | `allelic_breakpoints` | A diagnostic of the segmentation: how many breakpoints came from the allelic channel (added to, or confirming, the log2 segmentation; `docs/METHODS.md` 5.3) |
+| 20 | `allelic_breakpoints` | A diagnostic of the segmentation: the number of segments whose start the allelic channel added or confirmed (`bp_source` `allelic` or `both`; `docs/METHODS.md` 5.3) |
 | 21 | `sex_from_snps` | `male` or `female` from the heterozygous density on the non-pseudoautosomal X against the autosomes (`docs/METHODS.md` 8.4b); NA without a SNP VCF or when undecidable |
 
 Columns 4, 5 and 15 to 21 are NA (written as empty fields) when the corresponding input was not provided. Columns

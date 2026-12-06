@@ -37,7 +37,8 @@ jumble_model_slots <- function() {
 #' @param class \code{"linear"}, \code{"logistic"} or \code{"forest"}.
 #' @param features Character vector of feature names used by the model, in payload order; each must be a feature the
 #'   slot provides.
-#' @param payload For \code{linear} and \code{logistic}: \code{list(coefficients = c("(Intercept)" = ..., <feature> = ...))}.
+#' @param payload For \code{linear} and \code{logistic}: \code{list(coefficients = c("(Intercept)" = ..., <feature> = ...))},
+#'   stored as doubles.
 #'   For \code{forest}: \code{list(type = "regression" | "classification", trees = list(...), classes, positive)}, each
 #'   tree a list of equal-length vectors \code{left}, \code{right} (child node indices, both greater than the node's own
 #'   index), \code{split_var} (index into \code{features}; \code{0} marks a leaf), \code{split_point} (go left when the
@@ -62,6 +63,10 @@ new_jumble_model <- function(slot, class, features, payload, provenance = list()
   if (is.na(spec$feature_set_version)) {
     stop("slot '", slot, "' has no feature set yet; no model can be built for it", call. = FALSE)
   }
+  # coefficients as doubles without a negative zero, as JSON reads them back
+  if (is.list(payload) && length(class) == 1 && class %in% c("linear", "logistic") && is.numeric(payload$coefficients)) {
+    payload$coefficients <- payload$coefficients + 0
+  }
   model <- list(
     container_version = MODEL_CONTAINER_VERSION,
     slot = slot,
@@ -79,15 +84,13 @@ new_jumble_model <- function(slot, class, features, payload, provenance = list()
 
 #' Digest over the fields that define a model's predictions
 #'
-#' The md5 of a text form of the fields: one line per element, with its path, type, name and value, doubles at 17
-#' significant digits. The same model gives the same digest on every R version and platform.
+#' The md5 of a text form of the fields, as UTF-8 lines each ended by a line feed: one line per element, with its path,
+#' type, name and value, doubles at 17 significant digits. The same model gives the same digest on every R version and
+#' platform.
 #' @noRd
 model_digest <- function(model) {
   core <- unclass(model)[c("container_version", "slot", "class", "features", "feature_set_version", "output", "payload")]
-  f <- tempfile(fileext = ".txt")
-  on.exit(unlink(f))
-  writeLines(enc2utf8(model_text(core)), f, useBytes = TRUE)
-  unname(tools::md5sum(f))
+  md5_of_lines(model_text(core))
 }
 
 #' Text form of a model's fields, for its digest
@@ -448,11 +451,14 @@ load_model_file <- function(path, what, slots, legacy_ok) {
 #' Write and read a model container as JSON
 #'
 #' A linear or logistic container written as plain JSON.
-#' The file carries the fields of the container (coefficients at 15 significant digits, which
-#' reproduce coefficients written as decimal literals exactly) and the digest computed over them. Reading rebuilds the container from the file and
-#' refuses it when the digest the file records differs from the rebuilt container's, so an edited coefficient is
-#' caught. The bundled JumbleHRD model ships as \code{inst/extdata/jumble_hrd_model.json}. Forest models are
-#' written with \code{\link{write_jumble_model}} only.
+#' The file carries the fields of the container (coefficients at 15 significant digits, or at 17 where 15 would not
+#' read back as the same numbers) and the digest computed over them. Reading takes every field from the file and checks
+#' it as \code{\link{validate_jumble_model}} does: a file without its container version, feature-set version or output
+#' kind is refused, as is one whose versions this package does not provide, or whose recorded digest differs from the
+#' digest over its defining fields (every field but \code{provenance} and \code{written_by}), so an edited
+#' coefficient, version or output kind is caught. The bundled JumbleHRD model ships as
+#' \code{inst/extdata/jumble_hrd_model.json}. Forest models, and models whose payload holds more than the coefficients
+#' or a coefficient that is not finite, are written with \code{\link{write_jumble_model}} only.
 #'
 #' @param model A \code{jumble_model} of class \code{"linear"} or \code{"logistic"}.
 #' @param path File path.
@@ -471,6 +477,14 @@ write_jumble_model_json <- function(model, path) {
   if (!requireNamespace("jsonlite", quietly = TRUE)) {
     stop("Package 'jsonlite' is required to write a model as JSON.", call. = FALSE)
   }
+  extra <- setdiff(names(model$payload), "coefficients")
+  if (length(extra)) {
+    stop("the JSON file carries the coefficients only; this model's payload also holds ", paste(extra, collapse = ", "),
+         "; use write_jumble_model()", call. = FALSE)
+  }
+  if (!all(is.finite(model$payload$coefficients))) {
+    stop("JSON cannot carry a coefficient that is not finite; use write_jumble_model()", call. = FALSE)
+  }
   body <- list(
     container_version = model$container_version,
     slot = model$slot,
@@ -483,7 +497,18 @@ write_jumble_model_json <- function(model, path) {
     digest = model$digest,
     written_by = paste("JumbleCNV", as.character(utils::packageVersion("JumbleCNV")))
   )
-  writeLines(jsonlite::toJSON(body, auto_unbox = TRUE, digits = NA, pretty = TRUE, null = "null"), path)
+  to_json <- function(digits) jsonlite::toJSON(body, auto_unbox = TRUE, digits = digits, pretty = TRUE, null = "null")
+  reads_back <- function(json) {
+    !is.null(tryCatch(model_from_json(jsonlite::fromJSON(json, simplifyVector = TRUE), path), error = function(e) NULL))
+  }
+  # coefficients at 15 significant digits where the file reads back as the same model, else at 17
+  json <- to_json(NA)
+  if (!reads_back(json)) json <- to_json(I(17))
+  if (!reads_back(json)) {
+    stop("the model does not read back from JSON as the same model; rebuild it with new_jumble_model(), which stores ",
+         "the coefficients as doubles without a negative zero", call. = FALSE)
+  }
+  writeLines(json, path)
   invisible(path)
 }
 
@@ -494,16 +519,27 @@ read_jumble_model_json <- function(path) {
   if (!requireNamespace("jsonlite", quietly = TRUE)) {
     stop("Package 'jsonlite' is required to read a model from JSON.", call. = FALSE)
   }
-  j <- jsonlite::fromJSON(path, simplifyVector = TRUE)
-  needed <- c("slot", "class", "features", "payload", "digest")
-  if (!is.list(j) || !all(needed %in% names(j)) || is.null(j$payload$coefficients)) {
+  model_from_json(jsonlite::fromJSON(path, simplifyVector = TRUE), path)
+}
+
+#' A model container from the fields of a parsed JSON file, each taken as the file states it, then validated
+#' @noRd
+model_from_json <- function(j, path) {
+  if (!is.list(j) || !all(c("features", "payload") %in% names(j)) || !is.list(j[["payload"]]) ||
+      !"coefficients" %in% names(j[["payload"]])) {
     stop("not a jumble_model JSON file: ", path, call. = FALSE)
   }
-  coefficients <- unlist(j$payload$coefficients)
-  model <- new_jumble_model(j$slot, j$class, as.character(j$features), list(coefficients = coefficients),
-                            provenance = if (is.null(j$provenance)) list() else j$provenance, output = j$output)
-  if (!identical(model$digest, j$digest)) {
-    stop("digest mismatch: the file's digest differs from the model it describes", call. = FALSE)
-  }
-  model
+  strings <- c("container_version", "slot", "class", "feature_set_version", "output", "digest")
+  bad <- strings[!vapply(strings, function(k) k %in% names(j) && is.character(j[[k]]) && length(j[[k]]) == 1,
+                         logical(1))]
+  if (length(bad)) stop("model file ", path, " lacks ", paste(bad, collapse = ", "), " as a single string", call. = FALSE)
+  coefficients <- unlist(j[["payload"]][["coefficients"]])
+  if (is.numeric(coefficients)) coefficients <- coefficients + 0   # JSON reads whole numbers back as integers
+  model <- structure(list(
+    container_version = j[["container_version"]], slot = j[["slot"]], class = j[["class"]],
+    features = as.character(j[["features"]]), feature_set_version = j[["feature_set_version"]],
+    output = j[["output"]], provenance = if (is.null(j[["provenance"]])) list() else j[["provenance"]],
+    payload = list(coefficients = coefficients), digest = j[["digest"]]
+  ), class = "jumble_model")
+  validate_jumble_model(model)
 }
