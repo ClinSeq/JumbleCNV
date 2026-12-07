@@ -7,7 +7,8 @@
 #' rest by a two-sample t statistic, and the maximal absolute statistic `T` over all arcs is the test statistic. A
 #' change is declared when the p-value of `T` under permutation of the segment is below `alpha`, and the segment is
 #' split at `i` and `j` (two or three pieces); the procedure recurses until no segment splits. A piece of fewer than
-#' `min_width` markers left before or after the arc joins it; when both do, the segment is not split and not tested again.
+#' `min_width` markers left before or after the arc joins it; when both are that short, no cut is made and the arc, without
+#' the two end pieces, is segmented on its own; the end pieces stay with the segments beside them.
 #'
 #' For a segment of fewer than `nmin` markers the p-value is the full permutation p-value. Otherwise it is the hybrid
 #' bound `P(T1 > b) + P(T2 > b)`, where `T1` is the maximum over arcs whose minor arc has at most `kmax` markers
@@ -20,7 +21,7 @@
 #' @param alpha Significance level to accept a change.
 #' @param nperm Number of permutations.
 #' @param min_width Minimum number of markers in a changed segment; a piece of fewer markers left before or after a
-#'   significant arc joins the arc.
+#'   significant arc joins the arc, unless the piece on the other side is that short too.
 #' @param kmax Largest minor-arc length handled by permutation in the hybrid method.
 #' @param nmin Smallest segment length for which the hybrid method is used.
 #' @param eta Type I error of the sequential boundary.
@@ -81,9 +82,12 @@ cbs_changepoints <- function(x, alpha = 0.01, nperm = 10000, min_width = 2, kmax
     }
     if (!change) next
     i <- as.integer(s[2]); j <- as.integer(s[3])
+    if (i < min_width && n - j < min_width) {             # both end pieces too short: no cut, the arc is searched
+      if (j - i >= 2 * min_width) stack[[length(stack) + 1]] <- c(off + i, j - i)
+      next
+    }
     if (i < min_width) i <- 0L                             # an end piece shorter than min_width joins the arc
     if (n - j < min_width) j <- n
-    if (i == 0 && j == n) next
     if (i > 0) changes <- c(changes, off + i)
     if (j < n) changes <- c(changes, off + j)
     pieces <- unique(c(0L, i, j, n))

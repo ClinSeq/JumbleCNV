@@ -151,6 +151,18 @@ test_that("cbs_changepoints finds planted changes and nothing on a flat profile"
   set.seed(13); expect_length(JumbleCNV:::cbs_changepoints(rnorm(1500, sd = 0.3)), 0)
 })
 
+test_that("when the strongest arc leaves one bin at each end, the arc is searched and the end bins are not cut off", {
+  for (s in c(2, 5, 6)) {
+    set.seed(s)
+    x <- rnorm(1000, sd = 0.2); x[500:519] <- x[500:519] + 0.3; x[1] <- x[1000] <- 1.1
+    y <- JumbleCNV:::cbs_smooth(x)
+    expect_identical(c(y[1], y[1000]), c(1.1, 1.1))      # the end bins survive smoothing
+    cp <- JumbleCNV:::cbs_changepoints(y)
+    expect_length(cp, 2)
+    expect_true(abs(cp[1] - 499) <= 1 && abs(cp[2] - 519) <= 1, info = paste(cp, collapse = ","))
+  }
+})
+
 test_that("outlier smoothing equals DNAcopy's smooth.CNA when DNAcopy is installed", {
   skip_if_not_installed("DNAcopy")
   set.seed(7)
