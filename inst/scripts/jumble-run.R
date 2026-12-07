@@ -13,7 +13,7 @@ option_list <- list(
     ),
     make_option(c("-b", "--bam"),
         type = "character", default = NULL,
-        help = "Input BAM file or .counts.RDS file (required)", metavar = "FILE"
+        help = "Input BAM, .counts.RDS, .counts.tsv or .counts.tsv.gz file (required)", metavar = "FILE"
     ),
     make_option(c("-v", "--vcf"),
         type = "character", default = NULL,
@@ -53,7 +53,7 @@ option_list <- list(
     ),
     make_option(c("-p", "--prefix"),
         type = "character", default = NULL,
-        help = "Prefix for the output file names [default: the input file's base name]", metavar = "STR"
+        help = "Prefix for the output file names [default: the input file's base name without .counts.RDS, .counts.tsv or .counts.tsv.gz and then without .bam]", metavar = "STR"
     ),
     make_option("--gene-list",
         type = "character", default = NULL,
@@ -148,6 +148,7 @@ if (!is.null(opt$alpha)) {
 }
 
 # Run Jumble
+started <- Sys.time()
 result <- run_jumble(
     bam_file = opt$bam,
     reference_file = opt$reference,
@@ -169,9 +170,10 @@ cat("  - Segments:", nrow(result$segments), "\n")
 cat("  - X chromosome segments:", sum(result$segments$chromosome == "X", na.rm = TRUE), "\n")
 
 # List output files
-output_pattern <- if (!is.null(opt$prefix)) opt$prefix else basename(tools::file_path_sans_ext(opt$bam))
+output_pattern <- paste0(result$manifest$value[result$manifest$item == "sample"], ".")
 output_files <- list.files(output_dir, full.names = FALSE)
-output_files <- output_files[startsWith(output_files, output_pattern)]
+output_files <- output_files[startsWith(output_files, output_pattern) &
+                             file.mtime(file.path(output_dir, output_files)) >= started - 1]
 cat("\nOutput files:\n")
 for (f in output_files) {
     cat("  -", f, "\n")

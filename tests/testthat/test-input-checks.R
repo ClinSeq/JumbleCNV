@@ -153,6 +153,33 @@ test_that("a reference sample with the query's counts is left out, and the run e
   expect_false(isTRUE(all.equal(kept$bins$log2, run_on(other, fx$reference)$bins$log2)))
 })
 
+test_that("a reference sample with the query's counts is left out, and the manifest describes the samples used", {
+  fx <- ic_fixture()
+  q <- suppressMessages(read_counts(fx$counts, fx$reference))
+  ref <- fx$reference
+  n <- length(ref$allcounts)
+  ref$allcounts <- c(ref$allcounts, list(q))
+  ref$samples <- paste0("n", seq_len(n + 1))
+  ref$sample_metadata <- data.table::data.table(sample = ref$samples, specimen_type = NA_character_,
+                                                assay = NA_character_, batch = c(rep("b1", n), "b2"))
+  ref$composition <- JumbleCNV:::reference_composition(ref)
+  rf <- tempfile(fileext = ".RDS"); saveRDS(ref, rf)
+  out <- tempfile()
+  suppressMessages(run_jumble(fx$counts, rf, output_dir = out, annotation_mode = "none"))
+  m <- data.table::fread(list.files(out, pattern = "[.]manifest[.]tsv$", full.names = TRUE))
+  v <- setNames(m$value, m$item)
+  expect_identical(v[["reference_samples"]], as.character(n))
+  expect_identical(v[["reference_batches"]], paste0("b1:", n))
+
+  # with long fragments excluded, the counts compared are count_medium
+  ref$allcounts[[n + 1]]$count[1] <- ref$allcounts[[n + 1]]$count[1] + 1L
+  saveRDS(ref, rf)
+  out <- tempfile()
+  suppressMessages(run_jumble(fx$counts, rf, output_dir = out, annotation_mode = "none", exclude_long_fragments = TRUE))
+  m <- data.table::fread(list.files(out, pattern = "[.]manifest[.]tsv$", full.names = TRUE))
+  expect_identical(m$value[m$item == "reference_samples"], as.character(n))
+})
+
 test_that("a bin group with median count zero is dropped with a message, and no bins left stops normalisation", {
   targets <- data.table::data.table(bin = 1:20, chromosome = "1", is_target = rep(c(TRUE, FALSE), each = 10),
                                     count = c(rep(100, 10), 0, 0, 0, 0, 0, 0, 5, 5, 5, 5))

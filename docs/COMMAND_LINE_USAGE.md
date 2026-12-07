@@ -99,7 +99,7 @@ jumble-run.R -r reference.RDS -b sample.bam -v germline.vcf.gz -s somatic.vcf.gz
 
 **Options:**
 - `-r, --reference FILE`: Reference file (required)
-- `-b, --bam FILE`: Input BAM or .counts.RDS file (required)
+- `-b, --bam FILE`: Input BAM, .counts.RDS, .counts.tsv or .counts.tsv.gz file (required)
 - `-v, --vcf FILE`: Germline SNP VCF file for allele ratios and the allelic pass of the segmentation (optional)
 - `-s, --somatic FILE`: Somatic VCF file for mutation overlay on plots (optional)
 - `-o, --output DIR`: Output directory [default: current directory]
@@ -109,7 +109,7 @@ jumble-run.R -r reference.RDS -b sample.bam -v germline.vcf.gz -s somatic.vcf.gz
 - `--vcf-sample NAME`: Exact name of the tumor's column in the SNP VCF (optional)
 - `--exclude-long-fragments`: Use fragments ≤300 bp as the depth signal; without it the reference's own setting applies
 - `--short-fragment-track`: Also normalize the ≤150 bp fragment count into `log2_short` (research option, off by default)
-- `-p, --prefix STR`: Prefix for the output file names [default: the input file's base name]
+- `-p, --prefix STR`: Prefix for the output file names [default: the input file's base name without `.counts.RDS`, `.counts.tsv` or `.counts.tsv.gz` and then without `.bam`]
 - `--gene-list FILE`: Gene list whose genes are labeled (optional; format in `?run_jumble`)
 - `--hotspot-list FILE`: Hotspot list whose somatic variants are flagged (optional; format in `?run_jumble`)
 - `-V, --version`: Print the JumbleCNV version and exit
@@ -127,7 +127,7 @@ jumble-run.R -r reference.RDS -b sample.bam -v germline.vcf.gz -s somatic.vcf.gz
 - `<sample>.genes.csv` - Per-gene table (if the reference carries gene annotation)
 - `<sample>.png` - Copy number plot
 
-`<sample>` is the input file's base name, or `--prefix` when given; columns in `inst/schema/output_schema.md`.
+`<sample>` is the input file's base name without `.counts.RDS`, `.counts.tsv` or `.counts.tsv.gz` and then without `.bam`, or `--prefix` when given; columns in `inst/schema/output_schema.md`.
 
 ---
 
@@ -146,7 +146,7 @@ jumble-reference.R -i reference_counts/ -o panel.reference.RDS
 
 # 3. Run analysis on tumor samples
 for sample in tumor*.counts.RDS; do
-    vcf="${sample%.counts.RDS}.vcf.gz"
+    vcf="${sample%.bam.counts.RDS}.vcf.gz"
     jumble-run.R -r panel.reference.RDS -b "$sample" -v "$vcf" -o results/
 done
 ```
@@ -163,7 +163,7 @@ mv normal*.counts.RDS wgs_reference_counts/
 jumble-reference.R -i wgs_reference_counts/ -o wgs.reference.RDS
 
 # 3. Run analysis
-jumble-run.R -r wgs.reference.RDS -b tumor.counts.RDS -o results/
+jumble-run.R -r wgs.reference.RDS -b tumor.bam.counts.RDS -o results/
 ```
 
 ---

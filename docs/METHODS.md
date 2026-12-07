@@ -90,7 +90,7 @@ Per-bin GC content is computed from the reference genome sequence (BSgenome) usi
 
 ### 3.3 Leave-Me-Out
 
-A reference sample whose `count` and `count_short` vectors equal the query's (base R `all.equal`) is removed from the reference before the reference median and the components (4.4) are computed.
+A reference sample whose counts equal the query's in every bin, for each count the run normalizes (the primary count, 2.2, and the short-fragment count when that track is on), is left out before the reference median and components are computed (4.4); the reference sample count and the specimen type, assay and batch distributions in the run manifest (4.3a) are those of the remaining samples.
 
 ---
 
@@ -212,11 +212,11 @@ Jumble segments the normalized log2 ratios per chromosome by circular binary seg
 
 1. **Outlier smoothing**: a bin farther than 4 standard deviations from every other bin within 10 bins on each side is moved to the local median ± 2 standard deviations; the standard deviation is the trimmed estimate from successive differences (central 95 %, corrected for truncation). Identical to DNAcopy's `smooth.CNA` on simulated data.
 2. **Test statistic**: for a segment of m bins and every arc i < j the two-sample t statistic between the arc and the rest; the maximum over all arcs is the statistic. Significance by permutation (10,000) for segments under 200 bins; for longer segments the hybrid bound P(T1 > b) + P(T2 > b), with T1 the maximum over arcs of at most 25 bins (permutation) and T2 the maximum over the remaining arcs (tail approximation of the maximum of a Gaussian field after Siegmund 1988 and Yao 1989; its constant calibrated by simulation, see `tests/testthat/test-cbs.R`). Permutations stop early when the null is settled either way (sequential boundary at η = 0.05). A permutation p-value counts exceedances among 10,000 permutations, so at α = 10⁻⁵ (WGS) a split is accepted only when no permutation reaches the observed statistic (for longer segments, in the permutation part of the hybrid bound, with the tail term below α); for a segment under 200 bins that happens under the null with probability about 10⁻⁴. Permutations draw from the segmentation's own generator (xoshiro256\*\*, seeded through splitmix64), keyed by the chromosome, the segment's offset and its length, so the segmentation does not depend on R's random-number state or on the order in which segments and chromosomes are processed.
-3. **Recursion**: a significant arc splits the segment into two or three pieces, each tested again until none splits. Minimum changed segment: 2 bins.
+3. **Recursion**: a significant arc splits the segment into two or three pieces, each tested again until none splits. Minimum changed segment: 2 bins; a piece of 1 bin left before or after a significant arc joins the arc, and when both do the segment is not split and not tested again.
 4. **Parameters**: α = 0.01 for targeted sequencing, α = 10⁻⁵ for WGS.
 5. **Gaps**: two consecutive bin centers 5 Mb or more apart are never in one segment; the series is cut there before anything is tested and each piece is smoothed (step 1) and segmented on its own (centromeres and uncovered stretches alike). The same rule applies to the heterozygous sites of the allelic pass (5.3).
 
-Agreement with DNAcopy (both run on the same smoothed input; `tests/testthat/test-cbs.R`): on the test's ten simulated profiles every DNAcopy breakpoint (54) is matched within one bin, and 54 of the implementation's 57 are matched by DNAcopy; the remainder are additional splits of small segments.
+Agreement with DNAcopy (both run on the same smoothed input; `tests/testthat/test-cbs.R`): on the test's ten simulated profiles every breakpoint of either is matched by the other within one bin.
 
 ### 5.2 Segment Processing
 

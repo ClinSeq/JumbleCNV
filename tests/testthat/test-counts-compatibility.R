@@ -152,6 +152,17 @@ test_that("the TSV counts format round-trips and runs identically", {
   expect_equal(run_counts(tsv, p$reference), baseline)
 })
 
+test_that("outputs of a TSV counts input are named without the counts suffix", {
+  p <- fixture_paths()
+  skip_if(!file.exists(p$counts), "Fixture not found")
+  out <- tempfile(); dir.create(out)
+  tsv <- file.path(out, "s.bam.counts.tsv.gz")
+  write_counts_tsv(readRDS(p$counts), tsv)
+  res <- suppressMessages(run_jumble(tsv, p$reference, output_dir = out, annotation_mode = "none"))
+  expect_identical(res$manifest$value[res$manifest$item == "sample"], "s")
+  expect_true(file.exists(file.path(out, "s.jumble.csv")))
+})
+
 test_that("counts generated from a BAM carry the kind and schema version", {
   bam <- system.file("extdata", "test_sample.bam", package = "JumbleCNV")
   if (bam == "") bam <- "inst/extdata/test_sample.bam"

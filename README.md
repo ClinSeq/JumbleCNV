@@ -117,7 +117,7 @@ Find script locations with: `system.file("scripts", package = "JumbleCNV")`
 | `<sample>.jumble_snps.csv` | CSV | SNP allele ratios (requires SNP VCF) |
 | `<sample>.png` | PNG | Copy number plot |
 
-`<sample>` is the input file's base name, or `prefix` when given. Columns and versioning:
+`<sample>` is the input file's base name without `.counts.RDS`, `.counts.tsv` or `.counts.tsv.gz` and then without `.bam`, or `prefix` when given. Columns and versioning:
 [`inst/schema/output_schema.md`](inst/schema/output_schema.md).
 
 ## Quick Verification (bundled synthetic data)

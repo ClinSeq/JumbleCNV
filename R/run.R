@@ -630,7 +630,8 @@ export_analysis_files <- function(targets, segments, output_dir, sample_name, re
 #'
 #' Runs the complete Jumble analysis pipeline on a query sample.
 #'
-#' @param bam_file Path to the input BAM file.
+#' @param bam_file Path to the input BAM file, or to a counts file (\code{.counts.RDS}, \code{.counts.tsv} or
+#'   \code{.counts.tsv.gz}).
 #' @param reference_file Path to the reference RDS file.
 #' @param output_dir Directory to save results.
 #' @param snp_vcf Optional path to a VCF file with SNPs: a tumor VCF, or the germline VCF with the tumor genotyped
@@ -769,12 +770,15 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
     require_medium_counts(reference$allcounts, "reference samples")
   }
   
-  # 3. Leave-Me-Out: Check if test sample exists in reference by counting data
+  # 3. Leave-Me-Out: a reference sample whose counts equal the query's in every bin, on each count this run
+  # normalizes, is left out
   if (!is.null(reference$allcounts)) {
+    tracks <- c(if (isTRUE(exclude_long_fragments)) "count_medium" else "count",
+                if (isTRUE(short_fragment_track)) "count_short")
+    same_counts <- function(a, b) !is.null(a) && !is.null(b) && identical(as.numeric(a), as.numeric(b))
     match_idx <- integer(0)
     for (i in seq_along(reference$allcounts)) {
-      if (isTRUE(all.equal(counts$count, reference$allcounts[[i]]$count)) &&
-          isTRUE(all.equal(counts$count_short, reference$allcounts[[i]]$count_short))) {
+      if (all(vapply(tracks, function(tr) same_counts(counts[[tr]], reference$allcounts[[i]][[tr]]), logical(1)))) {
         match_idx <- c(match_idx, i)
       }
     }
@@ -786,6 +790,8 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
       message("Test sample matched in reference. Excluding it before PCA...")
       reference$allcounts <- reference$allcounts[-match_idx]
       reference$samples <- reference$samples[-match_idx]
+      if (!is.null(reference$sample_metadata)) reference$sample_metadata <- reference$sample_metadata[-match_idx, ]
+      if (!is.null(reference$composition)) reference$composition <- reference_composition(reference)
     }
     if (length(reference$allcounts) < 2) {
       stop(sprintf("The reference holds %d sample(s) other than the query; normalization needs at least two.",
@@ -853,9 +859,8 @@ run_jumble <- function(bam_file, reference_file, output_dir = ".",
   if (!is.null(prefix) && nzchar(prefix)) {
     sample_name <- prefix
   } else {
-    sample_name <- basename(bam_file)
-    sample_name <- sub("\\.counts\\.RDS$", "", sample_name, ignore.case = TRUE)
-    sample_name <- sub("\\.bam$", "", sample_name, ignore.case = TRUE)
+    sample_name <- sub("\\.bam$", "", sub("\\.(counts\\.RDS|counts\\.tsv(\\.gz)?)$", "", basename(bam_file), ignore.case = TRUE),
+                       ignore.case = TRUE)
   }
   
   # 9a. Within-arm copy-number variability (docs/METHODS.md 6.5): no SNPs, models or fraction needed

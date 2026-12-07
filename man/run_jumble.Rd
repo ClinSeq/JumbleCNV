@@ -27,7 +27,8 @@ run_jumble(
 )
 }
 \arguments{
-\item{bam_file}{Path to the input BAM file.}
+\item{bam_file}{Path to the input BAM file, or to a counts file (\code{.counts.RDS}, \code{.counts.tsv} or
+\code{.counts.tsv.gz}).}
 
 \item{reference_file}{Path to the reference RDS file.}
 

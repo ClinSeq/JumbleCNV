@@ -147,8 +147,7 @@ test_that("cbs_changepoints finds planted changes and nothing on a flat profile"
   set.seed(12)
   x <- c(rnorm(300, sd = 0.2), rnorm(5, 1.5, 0.2), rnorm(200, sd = 0.2), rnorm(150, -0.5, 0.2))
   cp <- JumbleCNV:::cbs_changepoints(x)
-  expect_true(all(vapply(c(300, 305, 505, 655), function(p) any(abs(cp - p) <= 1), logical(1))))
-  expect_length(cp, 4)
+  expect_identical(cp, c(300L, 305L, 505L))
   set.seed(13); expect_length(JumbleCNV:::cbs_changepoints(rnorm(1500, sd = 0.3)), 0)
 })
 
@@ -183,8 +182,8 @@ test_that("breakpoints agree with DNAcopy within one bin on simulated profiles w
     total <- total + length(ref); matched <- matched + sum(vapply(ref, function(p) any(abs(mine - p) <= 1), logical(1)))
     mine_total <- mine_total + length(mine); mine_matched <- mine_matched + sum(vapply(mine, function(p) any(abs(ref - p) <= 1), logical(1)))
   }
-  expect_gte(matched / total, 0.95)
-  expect_gte(mine_matched / mine_total, 0.90)
+  expect_identical(matched, total)
+  expect_identical(mine_matched, mine_total)
 })
 
 # Positions: the minimum span of a piece and the gap that forces a cut (used by the allelic pass; the log2 pass

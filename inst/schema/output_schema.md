@@ -6,7 +6,8 @@ one, or changing a file's meaning, bumps the version. The version is recorded in
 run manifest. `tests/testthat/test-output-schema.R` pins the column sets. Jumble outputs measurements and model
 scores; no output states a clinical or report-facing decision.
 
-Files are named `<sample>.<suffix>`, `<sample>` being the input base name without `.bam` or `.counts.RDS`.
+Files are named `<sample>.<suffix>`, `<sample>` being the `prefix` given to `run_jumble()`, else the input base name
+without `.counts.RDS`, `.counts.tsv` or `.counts.tsv.gz` and then without `.bam`.
 Positions are 1-based and inclusive; chromosome names are Ensembl style (`1`..`22`, `X`, `Y`) unless noted.
 
 ## `<sample>.manifest.tsv`
@@ -24,9 +25,9 @@ Two columns `item`, `value`; one row per item. Base names only, never paths.
 | `input_file`, `input_md5` | counts or BAM input; md5 when the file exists |
 | `reference_file`, `reference_md5` | reference file and its md5 |
 | `reference_bin_definition_md5` | `bin_definition_digest()` of the reference's bins |
-| `reference_samples` | number of samples in the reference |
+| `reference_samples` | number of reference samples the run used (a sample with the query's counts is left out, `docs/METHODS.md` 3.3) |
 | `reference_built`, `reference_annotation` | when the reference was built (ISO 8601) and the annotation it was built with (`biomart` with the Ensembl host and release, or the annotation file's base name and its own version); `NA` for a reference built before 0.7 |
-| `reference_specimen_types`, `reference_assays`, `reference_batches` | how the reference samples distribute over the metadata the builder was given (`value:n;value:n`); `NA` where no sample carries the field |
+| `reference_specimen_types`, `reference_assays`, `reference_batches` | how the reference samples the run used distribute over the metadata the builder was given (`value:n;value:n`); `NA` where no sample carries the field |
 | `design` | `targeted` or `wgs` |
 | `snp_vcf`, `somatic_vcf` | base names or `NA` |
 | `gene_list`, `hotspot_list` | the base name of the list given to `run_jumble()`, `table` for a data frame, else `NA` |
