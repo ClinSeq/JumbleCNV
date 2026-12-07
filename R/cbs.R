@@ -7,8 +7,8 @@
 #' rest by a two-sample t statistic, and the maximal absolute statistic `T` over all arcs is the test statistic. A
 #' change is declared when the p-value of `T` under permutation of the segment is below `alpha`, and the segment is
 #' split at `i` and `j` (two or three pieces); the procedure recurses until no segment splits. A piece of fewer than
-#' `min_width` markers left before or after the arc joins it; when both are that short, no cut is made and the arc, without
-#' the two end pieces, is segmented on its own; the end pieces stay with the segments beside them.
+#' `min_width` markers at either end of the arc joins the arc; if both end pieces are that short, no cut is made and the
+#' arc without them is segmented on its own.
 #'
 #' For a segment of fewer than `nmin` markers the p-value is the full permutation p-value. Otherwise it is the hybrid
 #' bound `P(T1 > b) + P(T2 > b)`, where `T1` is the maximum over arcs whose minor arc has at most `kmax` markers
