@@ -144,5 +144,5 @@ We acknowledge, Hartwig Medical Foundation, Dutch hospitals, the Center of Perso
 
 ### Development
 
-AI coding assistants were used in the development of this package, under the direction and review of the maintainers,
-who are responsible for its content.
+AI coding assistants (Assisted-by: Claude, Anthropic; Gemini, Google; GPT, OpenAI) were used in the development of this
+package, under the direction and review of the maintainers, who are responsible for its content.

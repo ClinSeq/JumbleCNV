@@ -68,19 +68,31 @@ identical(generate_counts(bam_file, target_bed = targets)$count, counts$count)
 
 ## 2. Build a reference
 
-`build_reference()` combines the counts of normal samples, counted on the same bins, into a reference. It annotates the bins with genes from Ensembl through biomaRt, or from an annotation file; here the bundled file holds the Ensembl GRCh37 genes on chromosomes 1 and 2. GC content is computed from the genome sequence (BSgenome.Hsapiens.UCSC.hg19).
+`build_reference()` combines the counts of normal samples, counted on the same bins, into a reference. It annotates the bins with genes from Ensembl through biomaRt, or from an annotation file; here the bundled file holds the Ensembl GRCh37 genes on chromosomes 1 and 2. GC content is computed from the genome sequence, so the BSgenome package of the build (here BSgenome.Hsapiens.UCSC.hg19) must be installed; where it is not, this vignette reads the bundled reference made from the same five samples.
+
+```{r bundled-reference, include = FALSE}
+reference <- readRDS(file.path(testdata_dir, "reference.RDS"))
+annotation <- readRDS(system.file("extdata", "gene_annotation_hg19_chr1_chr2.rds", package = "JumbleCNV"))
+cytobands <- readRDS(system.file("extdata", "cytoband_hg19.rds", package = "JumbleCNV"))
+reference$allgenes <- annotation$allgenes
+reference$allexons <- annotation$allexons
+reference$cytobands <- data.table::setnames(cytobands, "name", "band")
+saveRDS(reference, file.path(work_dir, "reference.RDS"))
+```
 
 ```{r reference, message = FALSE}
 normal_counts <- list.files(file.path(testdata_dir, "reference"), pattern = "[.]counts[.]RDS$", full.names = TRUE)
 basename(normal_counts)
 
 reference_file <- file.path(work_dir, "reference.RDS")
-reference <- build_reference(
-  count_files = normal_counts,
-  annotation_source = system.file("extdata", "gene_annotation_hg19_chr1_chr2.rds", package = "JumbleCNV"),
-  genome = "hg19",
-  output_file = reference_file
-)
+if (requireNamespace("BSgenome.Hsapiens.UCSC.hg19", quietly = TRUE)) {
+  reference <- build_reference(
+    count_files = normal_counts,
+    annotation_source = system.file("extdata", "gene_annotation_hg19_chr1_chr2.rds", package = "JumbleCNV"),
+    genome = "hg19",
+    output_file = reference_file
+  )
+}
 ```
 
 ## 3. Run the analysis

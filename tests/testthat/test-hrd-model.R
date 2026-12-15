@@ -188,6 +188,24 @@ test_that("the shipped JSON is the bundled model", {
   expect_identical(read_jumble_model_json(f)$digest, jumble_hrd_model()$digest)
 })
 
+test_that("a last-bit difference in the coefficients keeps the model's digest", {
+  m <- jumble_hrd_model()
+  for (f in c(1 + .Machine$double.eps, 1 - .Machine$double.eps)) {
+    shifted <- m
+    shifted$payload$coefficients <- m$payload$coefficients * f
+    expect_false(identical(shifted$payload$coefficients, m$payload$coefficients))
+    expect_silent(validate_jumble_model(shifted))
+  }
+})
+
+test_that("a coefficient with more than 15 significant digits is written to JSON exactly", {
+  skip_if_not_installed("jsonlite")
+  m <- export_linear_model(c("(Intercept)" = 1 / 3, z_var_loss = 0.1 + 0.2), "hrd")
+  f <- tempfile(fileext = ".json")
+  write_jumble_model_json(m, f)
+  expect_identical(read_jumble_model_json(f)$payload$coefficients, m$payload$coefficients)
+})
+
 test_that("a JSON file with an edited coefficient is refused", {
   skip_if_not_installed("jsonlite")
   f <- tempfile(fileext = ".json")

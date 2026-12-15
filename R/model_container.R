@@ -85,7 +85,7 @@ new_jumble_model <- function(slot, class, features, payload, provenance = list()
 #' Digest over the fields that define a model's predictions
 #'
 #' The md5 of a text form of the fields, as UTF-8 lines each ended by a line feed: one line per element, with its path,
-#' type, name and value, doubles at 17 significant digits. The same model gives the same digest on every R version and
+#' type, name and value, doubles at 15 significant digits. The same model gives the same digest on every R version and
 #' platform.
 #' @noRd
 model_digest <- function(model) {
@@ -106,7 +106,7 @@ model_text <- function(x, path = "") {
   }
   header <- paste0(path, "\t", typeof(x), "\t", length(x))
   if (length(x) == 0) return(header)
-  value <- if (is.double(x)) sprintf("%.17g", x) else if (is.character(x)) encodeString(x) else as.character(x)
+  value <- if (is.double(x)) sprintf("%.15g", x) else if (is.character(x)) encodeString(x) else as.character(x)
   value[is.na(x)] <- "NA"
   nm <- names(x)
   c(header, paste0(path, "\t", if (is.null(nm)) "" else encodeString(nm), "\t", value))
@@ -498,13 +498,13 @@ write_jumble_model_json <- function(model, path) {
     written_by = paste("JumbleCNV", as.character(utils::packageVersion("JumbleCNV")))
   )
   to_json <- function(digits) jsonlite::toJSON(body, auto_unbox = TRUE, digits = digits, pretty = TRUE, null = "null")
-  reads_back <- function(json) {
-    !is.null(tryCatch(model_from_json(jsonlite::fromJSON(json, simplifyVector = TRUE), path), error = function(e) NULL))
+  read_back <- function(json) {
+    tryCatch(model_from_json(jsonlite::fromJSON(json, simplifyVector = TRUE), path), error = function(e) NULL)
   }
-  # coefficients at 15 significant digits where the file reads back as the same model, else at 17
+  # coefficients at 15 significant digits where they read back as the same numbers, else at 17
   json <- to_json(NA)
-  if (!reads_back(json)) json <- to_json(I(17))
-  if (!reads_back(json)) {
+  if (!identical(read_back(json)$payload$coefficients, model$payload$coefficients)) json <- to_json(I(17))
+  if (is.null(read_back(json))) {
     stop("the model does not read back from JSON as the same model; rebuild it with new_jumble_model(), which stores ",
          "the coefficients as doubles without a negative zero", call. = FALSE)
   }

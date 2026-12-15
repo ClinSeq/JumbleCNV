@@ -1,6 +1,6 @@
 # JumbleCNV: Algorithmic Methods
 
-> **Version**: JumbleCNV 0.99.0
+> **Version**: JumbleCNV 0.99.1
 > **Author**: Markus Mayrhofer
 > **Preprint**: Mayrhofer, M. et al. "Sensitive detection of copy number alterations in samples with low circulating tumor DNA fraction." *MedRxiv* (2024). [doi:10.1101/2024.05.04.24306860](https://www.medrxiv.org/content/10.1101/2024.05.04.24306860v1)
 
